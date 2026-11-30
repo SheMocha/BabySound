@@ -3,119 +3,103 @@
     <string name="app_name">Luniva</string>
     <string name="brand_tagline">Nazik Sesler. Huzurlu Geceler.</string>
 
-    <!-- Bottom Navigation -->
+    <!-- Navigation & Shortcuts -->
     <string name="nav_home">Ana Sayfa</string>
     <string name="nav_sounds">Sesler</string>
     <string name="nav_favorites">Favoriler</string>
+    <string name="nav_timer">Zamanlayıcı</string>
     <string name="nav_settings">Ayarlar</string>
 
-    <!-- Greetings -->
-    <string name="greeting_morning">Günaydın</string>
-    <string name="greeting_afternoon">Huzurlu günler</string>
-    <string name="greeting_evening">İyi akşamlar</string>
-    <string name="greeting_night">Huzurlu geceler</string>
-
     <!-- Home -->
-    <string name="home_quick_play">Hızlı Başlat</string>
-    <string name="home_resume_last">Son çalınan sesi devam ettir</string>
-    <string name="home_start_tonight">Bu gecenin rutinini başlat</string>
-    <string name="home_recently_played">Son Çalınan</string>
-    <string name="home_categories">Ses Kategorileri</string>
-    <string name="home_recommended">Bu Gece İçin Önerilenler</string>
-    <string name="home_see_all">Tümünü gör</string>
-    <string name="home_premium_title">Luniva Premium</string>
-    <string name="home_premium_subtitle">Tüm ses kütüphanesi, 5 kanallı mikser ve reklamsız huzurlu geceler</string>
-    <string name="home_premium_cta">İncele</string>
+    <string name="home_tap_to_play">Çalmak için dokun</string>
+    <string name="home_now_playing">Şimdi çalıyor</string>
 
-    <!-- Categories -->
+    <!-- 4 Categories -->
     <string name="cat_all">Tümü</string>
-    <string name="cat_white_noise">Beyaz Gürültü</string>
+    <string name="cat_household">Ev Sesleri</string>
     <string name="cat_baby_sounds">Bebek Sesleri</string>
     <string name="cat_nature">Doğa</string>
-    <string name="cat_household">Ev Sesleri</string>
-    <string name="cat_lullabies">Ninniler</string>
+    <string name="cat_sleep_music">Uyku Müzikleri</string>
 
-    <!-- Sound Titles -->
-    <string name="sound_white_noise">Beyaz Gürültü</string>
-    <string name="sound_pink_noise">Pembe Gürültü</string>
-    <string name="sound_brown_noise">Kahverengi Gürültü</string>
-    <string name="sound_womb">Anne Karnı Sesleri</string>
-    <string name="sound_heartbeat">Kalp Atışı</string>
-    <string name="sound_shushing">Nazik Şşş Sesi</string>
-    <string name="sound_breathing">Yumuşak Nefes Ortamı</string>
-    <string name="sound_gentle_rain">Hafif Yağmur</string>
-    <string name="sound_heavy_rain">Sağanak Yağmur</string>
-    <string name="sound_ocean_waves">Okyanus Dalgaları</string>
-    <string name="sound_forest">Orman Ortamı</string>
-    <string name="sound_flowing_water">Akan Su</string>
-    <string name="sound_gentle_wind">Hafif Rüzgar</string>
-    <string name="sound_electric_fan">Vantilatör</string>
-    <string name="sound_hair_dryer">Saç Kurutma Makinesi</string>
+    <!-- Household Sounds (8) -->
+    <string name="sound_hair_dryer">Saç Kurutma</string>
+    <string name="sound_washing_machine">Çamaşır Makinesi</string>
     <string name="sound_vacuum">Elektrik Süpürgesi</string>
-    <string name="sound_air_conditioner">Klima Sesi</string>
-    <string name="sound_gentle_piano">Yumuşak Piyano</string>
-    <string name="sound_music_box">Müzik Kutusu</string>
-    <string name="sound_soft_lullaby">Sakin Ninni</string>
-    <string name="sound_dreamy_ambient">Huzurlu Ambiyans</string>
+    <string name="sound_electric_fan">Vantilatör</string>
+    <string name="sound_shower">Duş Sesi</string>
+    <string name="sound_air_conditioner">Klima</string>
+    <string name="sound_car_engine">Araba Motoru</string>
+    <string name="sound_train">Tren</string>
 
-    <!-- Badges & Library -->
-    <string name="badge_free">Ücretsiz</string>
-    <string name="badge_premium">Premium</string>
-    <string name="badge_asset_pending">Ses Yakında</string>
-    <string name="badge_playing">Çalıyor</string>
-    <string name="library_title">Ses Kütüphanesi</string>
-    <string name="library_subtitle">Huzurlu uyku rutinleri için çevrimdışı sakinleştirici sesler</string>
-    <string name="library_asset_unavailable_notice">Bu sesin yerel stüdyo kaydı henüz eklenmedi. Çalınabilir sesler Hazır olarak işaretlidir.</string>
+    <!-- Baby Sounds (5) -->
+    <string name="sound_heartbeat">Kalp Atışı</string>
+    <string name="sound_womb">Anne Karnı</string>
+    <string name="sound_shushing">Nazik Şşş</string>
+    <string name="sound_breathing">Yumuşak Nefes</string>
+    <string name="sound_white_noise">Beyaz Gürültü</string>
+
+    <!-- Nature Sounds (6) -->
+    <string name="sound_rain">Yağmur</string>
+    <string name="sound_ocean_waves">Okyanus Dalgaları</string>
+    <string name="sound_flowing_water">Akan Su</string>
+    <string name="sound_forest">Orman</string>
+    <string name="sound_wind">Rüzgar</string>
+    <string name="sound_birds">Kuş Sesleri</string>
+
+    <!-- Sleep Music (3) -->
+    <string name="sound_music_box">Müzik Kutusu</string>
+    <string name="sound_gentle_piano">Yumuşak Piyano</string>
+    <string name="sound_lullaby">Ninni</string>
+
+    <!-- Sound Library -->
+    <string name="library_title">Uyku Sesleri</string>
 
     <!-- Player & Timer -->
-    <string name="player_now_playing">Şimdi Çalıyor</string>
+    <string name="player_now_playing">Çalıyor</string>
     <string name="player_paused">Duraklatıldı</string>
-    <string name="player_ready">Çalmaya hazır</string>
-    <string name="player_volume">Ses Seviyesi</string>
-    <string name="player_loop_seamless">Kesintisiz Döngü Aktif</string>
-    <string name="player_background_ready">Ekran kapalıyken devam eder</string>
-    <string name="player_timer">Uyku Zamanlayıcısı</string>
-    <string name="player_timer_off">Kapalı</string>
+    <string name="player_ready">Hazır</string>
+    <string name="player_timer">Zamanlayıcı</string>
+    <string name="player_timer_title">Uyku Zamanlayıcısı</string>
     <string name="player_timer_remaining">%1$s kaldı</string>
-    <string name="player_timer_title">Uyku Zamanlayıcısı Ayarla</string>
-    <string name="player_timer_fade_out">Kademeli ses kısma (son 30 sn)</string>
+    <string name="player_timer_fade_out">Kademeli kısma (son 30 sn)</string>
     <string name="player_timer_cancel">Zamanlayıcıyı İptal Et</string>
     <string name="player_timer_custom">Özel (dk)</string>
-    <string name="player_timer_apply">Zamanlayıcıyı Başlat</string>
+    <string name="player_timer_apply">Başlat</string>
     <string name="player_timer_minutes_format">%1$d dk</string>
-    <string name="player_asset_not_bundled">Bu sesin yerel stüdyo kaydı sonraki içerik sürümü için planlanmıştır ve şu an çalınamaz.</string>
-    <string name="player_browse_playable">Çalınabilir Ses Seç</string>
-    <string name="player_safe_tip">Sesi düşük tutun ve telefonu beşikten güvenli bir mesafede konumlandırın.</string>
+    <string name="player_volume">Ses Seviyesi</string>
 
     <!-- Favorites -->
     <string name="favorites_title">Favoriler</string>
-    <string name="favorites_subtitle">Bebeğinizin en sevdiği sakinleştirici sesler tek dokunuşta</string>
     <string name="favorites_empty_title">Henüz favori ses yok</string>
-    <string name="favorites_empty_desc">Gece hızlı erişim için herhangi bir ses kartındaki veya oynatıcıdaki kalp simgesine dokunun.</string>
-    <string name="favorites_explore_cta">Sesleri Keşfet</string>
+    <string name="favorites_empty_desc">Bebeğinizin sevdiği sesleri buraya eklemek için yıldız simgesine dokunun.</string>
+    <string name="favorites_explore_cta">Seslere Göz At</string>
 
-    <!-- Settings & Safe Listening -->
+    <!-- Settings -->
     <string name="settings_title">Ayarlar</string>
-    <string name="settings_audio_section">Ses ve Zamanlayıcı</string>
+    <string name="settings_language_label">Dil</string>
+    <string name="settings_language_value">Cihaz dili (Türkçe / English)</string>
+    <string name="settings_timer_section">Zamanlayıcı ve Ses</string>
     <string name="settings_fade_out_title">Kademeli Ses Kısma</string>
-    <string name="settings_fade_out_desc">Zamanlayıcının son 30 saniyesinde sesi yumuşakça azaltır</string>
-    <string name="settings_default_volume">Varsayılan Ses Seviyesi</string>
-    <string name="settings_safety_section">Güvenli Dinleme Rehberi</string>
-    <string name="settings_safety_body">• Sesi yumuşak ve düşük bir seviyede tutun.\n• Telefonu ve hoparlörü her zaman bebeğinizin başından uzakta tutun.\n• Telefonu kesinlikle beşiğin içine koymayın.\n• Luniva tıbbi bir cihaz değildir; uykusuzluk, kolik veya uyku bozukluklarını tedavi etme iddiasında bulunmaz.</string>
-    <string name="settings_roadmap_section">Sonraki Aşamalar</string>
-    <string name="settings_roadmap_body">Aşama 1 aktif: Media3 arka plan oynatma, 8 yerel çevrimdışı ses ve arka plan uyku zamanlayıcısı. Çok kanallı mikser, Room ön ayarları ve Google Play Billing sonraki aşamalarda eklenecektir.</string>
+    <string name="settings_fade_out_desc">Son 30 saniyede sesi yumuşakça azaltır</string>
+    <string name="settings_default_volume">Varsayılan Ses</string>
+    <string name="settings_premium_section">Premium ve Satın Alımlar</string>
+    <string name="settings_premium_status_label">Durum</string>
+    <string name="settings_premium_status_value">Ücretsiz (Google Play Billing Aşama 3\'te eklenecek)</string>
+    <string name="settings_legal_section">Güvenlik ve Bilgi</string>
+    <string name="settings_safety_body">Sesi düşük tutun ve telefonu beşikten uzakta konumlandırın. Luniva tıbbi bir cihaz değildir, sakinleştirici uyku rutinidir.</string>
     <string name="settings_version_label">Sürüm</string>
 
-    <!-- Accessibility Content Descriptions -->
+    <!-- Content Descriptions -->
     <string name="cd_back">Geri dön</string>
-    <string name="cd_play">Sesi oynat</string>
-    <string name="cd_pause">Sesi duraklat</string>
-    <string name="cd_stop">Oynatmayı durdur</string>
+    <string name="cd_play">Oynat</string>
+    <string name="cd_pause">Duraklat</string>
+    <string name="cd_stop">Durdur</string>
+    <string name="cd_previous">Önceki ses</string>
+    <string name="cd_next">Sonraki ses</string>
     <string name="cd_favorite_add">Favorilere ekle</string>
     <string name="cd_favorite_remove">Favorilerden çıkar</string>
     <string name="cd_timer">Uyku zamanlayıcısını aç</string>
-    <string name="cd_night_hero">Huzurlu ay ışıklı gece gökyüzü illüstrasyonu</string>
-    <string name="cd_player_artwork">Ay ışığı dalgaları ambiyans görseli</string>
+    <string name="cd_home_sky">Gülümseyen ay, yıldızlar ve bulutlarla gece gökyüzü illüstrasyonu</string>
     <string name="cd_volume_low">Sesi azalt</string>
     <string name="cd_volume_high">Sesi artır</string>
 </resources>

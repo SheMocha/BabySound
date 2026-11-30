@@ -15,13 +15,18 @@ import com.luniva.audio.service.LunivaPlaybackService
 import com.luniva.audio.service.LunivaPlaybackStateHolder
 import com.luniva.audio.service.LunivaSessionCommands
 import com.luniva.data.models.SoundItem
+import com.luniva.data.repositories.SoundCatalogRepository
 
 /**
  * Application-scoped MediaController bridge to LunivaPlaybackService.
- * Routes all playback, volume, and timer actions to the background MediaSessionService
- * so playback survives normal Activity destruction and screen lock.
+ * Populates ExoPlayer with the full local catalog playlist while maintaining
+ * REPEAT_MODE_ONE so the selected sound loops continuously, yet lock-screen and
+ * notification Previous/Next controls switch sounds seamlessly.
  */
-class LunivaAudioController(private val appContext: Context) {
+class LunivaAudioController(
+    private val appContext: Context,
+    private val catalogRepository: SoundCatalogRepository
+) {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
@@ -64,26 +69,30 @@ class LunivaAudioController(private val appContext: Context) {
     }
 
     fun warmUpConnection() {
-        ensureConnected { /* Establish session link early */ }
+        ensureConnected { /* Establish MediaSession connection early */ }
+    }
+
+    private fun buildMediaItems(sounds: List<SoundItem>): List<MediaItem> {
+        return sounds.map { item ->
+            MediaItem.Builder()
+                .setMediaId(item.id)
+                .setUri(Uri.parse(item.assetUriString))
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(appContext.getString(item.titleRes))
+                        .setArtist("Luniva")
+                        .setSubtitle(appContext.getString(item.category.labelRes))
+                        .build()
+                )
+                .build()
+        }
     }
 
     fun playSound(sound: SoundItem) {
-        val uriString = sound.assetUriString
-        if (!sound.isPlayableNow || uriString == null) return
-
-        val title = appContext.getString(sound.titleRes)
-        val categoryLabel = appContext.getString(sound.category.labelRes)
-        val mediaItem = MediaItem.Builder()
-            .setMediaId(sound.id)
-            .setUri(Uri.parse(uriString))
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist("Luniva")
-                    .setSubtitle(categoryLabel)
-                    .build()
-            )
-            .build()
+        if (!sound.isPlayableNow) return
+        val playableCatalog = catalogRepository.allSounds.filter { it.isPlayableNow }
+        val targetIndex = playableCatalog.indexOfFirst { it.id == sound.id }.coerceAtLeast(0)
+        val mediaItems = buildMediaItems(playableCatalog)
 
         ensureConnected { controller ->
             val currentId = controller.currentMediaItem?.mediaId
@@ -91,8 +100,13 @@ class LunivaAudioController(private val appContext: Context) {
                 if (!controller.isPlaying) {
                     controller.play()
                 }
+            } else if (controller.mediaItemCount == mediaItems.size && controller.playbackState != Player.STATE_IDLE) {
+                controller.seekToDefaultPosition(targetIndex)
+                controller.repeatMode = Player.REPEAT_MODE_ONE
+                controller.prepare()
+                controller.play()
             } else {
-                controller.setMediaItem(mediaItem)
+                controller.setMediaItems(mediaItems, targetIndex, 0L)
                 controller.repeatMode = Player.REPEAT_MODE_ONE
                 controller.prepare()
                 controller.play()

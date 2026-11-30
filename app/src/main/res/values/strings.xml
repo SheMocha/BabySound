@@ -3,119 +3,103 @@
     <string name="app_name">Luniva</string>
     <string name="brand_tagline">Gentle Sounds. Peaceful Nights.</string>
 
-    <!-- Bottom Navigation -->
+    <!-- Navigation & Shortcuts -->
     <string name="nav_home">Home</string>
     <string name="nav_sounds">Sounds</string>
     <string name="nav_favorites">Favorites</string>
+    <string name="nav_timer">Timer</string>
     <string name="nav_settings">Settings</string>
 
-    <!-- Greetings -->
-    <string name="greeting_morning">Good morning</string>
-    <string name="greeting_afternoon">Peaceful afternoon</string>
-    <string name="greeting_evening">Winding down</string>
-    <string name="greeting_night">Peaceful night</string>
-
     <!-- Home -->
-    <string name="home_quick_play">Quick Play</string>
-    <string name="home_resume_last">Resume last sound</string>
-    <string name="home_start_tonight">Start tonight\'s routine</string>
-    <string name="home_recently_played">Recently Played</string>
-    <string name="home_categories">Sound Categories</string>
-    <string name="home_recommended">Recommended for Tonight</string>
-    <string name="home_see_all">See all</string>
-    <string name="home_premium_title">Luniva Premium</string>
-    <string name="home_premium_subtitle">Unlock the full sound library, 5-track mixer &amp; ad-free peaceful nights</string>
-    <string name="home_premium_cta">Explore</string>
+    <string name="home_tap_to_play">Tap to play</string>
+    <string name="home_now_playing">Playing now</string>
 
-    <!-- Categories -->
+    <!-- 4 Categories -->
     <string name="cat_all">All</string>
-    <string name="cat_white_noise">White Noise</string>
+    <string name="cat_household">Household</string>
     <string name="cat_baby_sounds">Baby Sounds</string>
     <string name="cat_nature">Nature</string>
-    <string name="cat_household">Household</string>
-    <string name="cat_lullabies">Lullabies</string>
+    <string name="cat_sleep_music">Sleep Music</string>
 
-    <!-- Sound Titles -->
-    <string name="sound_white_noise">White Noise</string>
-    <string name="sound_pink_noise">Pink Noise</string>
-    <string name="sound_brown_noise">Brown Noise</string>
-    <string name="sound_womb">Womb Sounds</string>
-    <string name="sound_heartbeat">Heartbeat</string>
-    <string name="sound_shushing">Gentle Shushing</string>
-    <string name="sound_breathing">Soft Breathing Ambience</string>
-    <string name="sound_gentle_rain">Gentle Rain</string>
-    <string name="sound_heavy_rain">Heavy Rain</string>
-    <string name="sound_ocean_waves">Ocean Waves</string>
-    <string name="sound_forest">Forest Ambience</string>
-    <string name="sound_flowing_water">Flowing Water</string>
-    <string name="sound_gentle_wind">Gentle Wind</string>
-    <string name="sound_electric_fan">Electric Fan</string>
+    <!-- Household Sounds (8) -->
     <string name="sound_hair_dryer">Hair Dryer</string>
+    <string name="sound_washing_machine">Washing Machine</string>
     <string name="sound_vacuum">Vacuum Cleaner</string>
+    <string name="sound_electric_fan">Electric Fan</string>
+    <string name="sound_shower">Shower</string>
     <string name="sound_air_conditioner">Air Conditioner</string>
-    <string name="sound_gentle_piano">Gentle Piano</string>
-    <string name="sound_music_box">Music Box</string>
-    <string name="sound_soft_lullaby">Soft Lullaby</string>
-    <string name="sound_dreamy_ambient">Dreamy Ambient Music</string>
+    <string name="sound_car_engine">Car Engine</string>
+    <string name="sound_train">Train</string>
 
-    <!-- Badges & Library -->
-    <string name="badge_free">Free</string>
-    <string name="badge_premium">Premium</string>
-    <string name="badge_asset_pending">Audio Coming Soon</string>
-    <string name="badge_playing">Playing</string>
-    <string name="library_title">Sound Library</string>
-    <string name="library_subtitle">Calming offline audio crafted for restful routines</string>
-    <string name="library_asset_unavailable_notice">Studio audio file for this sound is not bundled yet. Playable offline sounds are marked Ready.</string>
+    <!-- Baby Sounds (5) -->
+    <string name="sound_heartbeat">Heartbeat</string>
+    <string name="sound_womb">Womb Sound</string>
+    <string name="sound_shushing">Gentle Shushing</string>
+    <string name="sound_breathing">Soft Breathing</string>
+    <string name="sound_white_noise">White Noise</string>
+
+    <!-- Nature Sounds (6) -->
+    <string name="sound_rain">Rain</string>
+    <string name="sound_ocean_waves">Ocean Waves</string>
+    <string name="sound_flowing_water">Flowing Water</string>
+    <string name="sound_forest">Forest</string>
+    <string name="sound_wind">Wind</string>
+    <string name="sound_birds">Birds</string>
+
+    <!-- Sleep Music (3) -->
+    <string name="sound_music_box">Music Box</string>
+    <string name="sound_gentle_piano">Gentle Piano</string>
+    <string name="sound_lullaby">Lullaby</string>
+
+    <!-- Sound Library -->
+    <string name="library_title">Sleep Sounds</string>
 
     <!-- Player & Timer -->
-    <string name="player_now_playing">Now Playing</string>
+    <string name="player_now_playing">Playing</string>
     <string name="player_paused">Paused</string>
-    <string name="player_ready">Ready to play</string>
-    <string name="player_volume">Sound Volume</string>
-    <string name="player_loop_seamless">Seamless Loop Active</string>
-    <string name="player_background_ready">Continues with screen off</string>
-    <string name="player_timer">Sleep Timer</string>
-    <string name="player_timer_off">Off</string>
-    <string name="player_timer_remaining">%1$s remaining</string>
-    <string name="player_timer_title">Set Sleep Timer</string>
-    <string name="player_timer_fade_out">Gradual fade-out (last 30s)</string>
+    <string name="player_ready">Ready</string>
+    <string name="player_timer">Timer</string>
+    <string name="player_timer_title">Sleep Timer</string>
+    <string name="player_timer_remaining">%1$s left</string>
+    <string name="player_timer_fade_out">Gentle fade-out (last 30s)</string>
     <string name="player_timer_cancel">Cancel Timer</string>
     <string name="player_timer_custom">Custom (min)</string>
-    <string name="player_timer_apply">Start Timer</string>
+    <string name="player_timer_apply">Start</string>
     <string name="player_timer_minutes_format">%1$d min</string>
-    <string name="player_asset_not_bundled">This sound\'s local studio audio file is scheduled for the next content release and cannot be played yet.</string>
-    <string name="player_browse_playable">Choose a Playable Sound</string>
-    <string name="player_safe_tip">Keep volume gentle and place the phone well away from the crib.</string>
+    <string name="player_volume">Volume</string>
 
     <!-- Favorites -->
     <string name="favorites_title">Favorites</string>
-    <string name="favorites_subtitle">Your baby\'s most soothing sounds, one tap away</string>
     <string name="favorites_empty_title">No favorite sounds yet</string>
-    <string name="favorites_empty_desc">Tap the heart icon on any sound card or in the player to save it here for quick nighttime access.</string>
-    <string name="favorites_explore_cta">Explore Sounds</string>
+    <string name="favorites_empty_desc">Tap the star on any sound to keep your baby\'s favorites right here.</string>
+    <string name="favorites_explore_cta">Browse Sounds</string>
 
-    <!-- Settings & Safe Listening -->
+    <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_audio_section">Audio &amp; Timer</string>
-    <string name="settings_fade_out_title">Gradual Volume Fade-Out</string>
-    <string name="settings_fade_out_desc">Gently lowers volume during the final 30 seconds of the sleep timer</string>
-    <string name="settings_default_volume">Default Playback Volume</string>
-    <string name="settings_safety_section">Safe Listening Guidance</string>
-    <string name="settings_safety_body">• Keep playback at a soft, conversational volume.\n• Always keep your phone and speaker well away from your baby\'s head.\n• Never place a phone or device inside the crib.\n• Luniva is a calming sleep-routine aid, not a medical device, and does not treat insomnia, colic, or sleep disorders.</string>
-    <string name="settings_roadmap_section">Upcoming Releases</string>
-    <string name="settings_roadmap_body">Milestone 1 active: Media3 background playback, 8 offline audio tracks, and background sleep timer. Multi-track mixer, Room presets, Google Play Billing, and full localization are planned for upcoming milestones.</string>
+    <string name="settings_language_label">Language</string>
+    <string name="settings_language_value">Follows device (English / Türkçe)</string>
+    <string name="settings_timer_section">Timer &amp; Audio</string>
+    <string name="settings_fade_out_title">Gradual Fade-Out</string>
+    <string name="settings_fade_out_desc">Softly lowers volume during the final 30 seconds</string>
+    <string name="settings_default_volume">Default Volume</string>
+    <string name="settings_premium_section">Premium &amp; Purchases</string>
+    <string name="settings_premium_status_label">Status</string>
+    <string name="settings_premium_status_value">Free (Google Play Billing planned for Phase 3)</string>
+    <string name="settings_legal_section">Safety &amp; Info</string>
+    <string name="settings_safety_body">Keep volume gentle and place the phone well away from the crib. Luniva is a calming bedtime aid, not a medical device.</string>
     <string name="settings_version_label">Version</string>
 
-    <!-- Accessibility Content Descriptions -->
-    <string name="cd_back">Navigate back</string>
-    <string name="cd_play">Play sound</string>
-    <string name="cd_pause">Pause sound</string>
-    <string name="cd_stop">Stop playback</string>
+    <!-- Content Descriptions -->
+    <string name="cd_back">Go back</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_stop">Stop</string>
+    <string name="cd_previous">Previous sound</string>
+    <string name="cd_next">Next sound</string>
     <string name="cd_favorite_add">Add to favorites</string>
     <string name="cd_favorite_remove">Remove from favorites</string>
     <string name="cd_timer">Open sleep timer</string>
-    <string name="cd_night_hero">Calm moonlit night sky illustration</string>
-    <string name="cd_player_artwork">Moonlight ripple ambience artwork</string>
+    <string name="cd_home_sky">Illustrated night sky with smiling moon, stars, and clouds</string>
     <string name="cd_volume_low">Lower volume</string>
     <string name="cd_volume_high">Higher volume</string>
 </resources>

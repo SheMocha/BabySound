@@ -2,32 +2,48 @@ package com.luniva.core.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Luniva Brand Palette — Strict adherence to dark midnight wellness aesthetic
-val LunivaBackground = Color(0xFF080D1C)
-val LunivaSurface = Color(0xFF111A2E)
-val LunivaSurfaceSecondary = Color(0xFF19243B)
-val LunivaSurfaceElevated = Color(0xFF212F4C)
+// Core Luniva Illustrated Storybook Palette
+val LunivaNightBlue = Color(0xFF1B2E6B)
+val LunivaNightBlueDeep = Color(0xFF142354)
+val LunivaSkyBlueMid = Color(0xFF284696)
+val LunivaSurfaceCard = Color(0xFF233A7E)
+val LunivaSurfaceSoft = Color(0xFF2E4B9E)
 
-val LunivaPrimaryAccent = Color(0xFFA99BFF)
-val LunivaSecondaryAccent = Color(0xFF7D8CFF)
+val LunivaWarmYellow = Color(0xFFFFD45B)
+val LunivaWarmYellowDeep = Color(0xFFF5B72F)
+val LunivaCreamWhite = Color(0xFFFFFDF8)
+val LunivaSoftCloud = Color(0xFFEAF0FF)
+val LunivaMutedCloud = Color(0xFFBBD0F7)
 
-val LunivaTextPrimary = Color(0xFFF5F5FA)
-val LunivaTextSecondary = Color(0xFF9AA5BC)
-val LunivaTextMuted = Color(0xFF6B7691)
+// Vibrant Per-Sound Illustrated Backgrounds
+val SoundBgOrange = Color(0xFFF28B3C)       // Hair Dryer
+val SoundBgTeal = Color(0xFF2E9BB8)         // Washing Machine
+val SoundBgPurple = Color(0xFF8E5CE6)       // Vacuum Cleaner
+val SoundBgSkyBlue = Color(0xFF3B9BE8)      // Electric Fan
+val SoundBgTurquoise = Color(0xFF1FB6AA)    // Shower
+val SoundBgPeriwinkle = Color(0xFF5D7CE6)   // Air Conditioner
+val SoundBgAmber = Color(0xFFE09A34)        // Car Engine
+val SoundBgMagenta = Color(0xFFC84B8B)      // Train
 
-val LunivaOutline = Color(0xFF253252)
-val LunivaOutlineSoft = Color(0xFF1C2742)
+val SoundBgRosePink = Color(0xFFE85D8A)     // Heartbeat
+val SoundBgCoralRose = Color(0xFFD65C75)    // Womb Sound
+val SoundBgLavender = Color(0xFF946BE8)     // Gentle Shushing
+val SoundBgIndigo = Color(0xFF5B6AD0)       // Soft Breathing
+val SoundBgSoftBlue = Color(0xFF5A8DEE)     // White Noise
 
-// Subtle muted category tones (no neon)
-val CategoryWhiteNoiseTint = Color(0xFF9FB4E8)
-val CategoryBabyTint = Color(0xFFC5A8FF)
-val CategoryNatureTint = Color(0xFF7EB8B3)
-val CategoryHouseholdTint = Color(0xFF98A9C7)
-val CategoryLullabyTint = Color(0xFFD6B5E8)
+val SoundBgRainTurquoise = Color(0xFF23A9B5) // Rain
+val SoundBgOceanBlue = Color(0xFF2576D2)     // Ocean Waves
+val SoundBgAquaGreen = Color(0xFF2BB89A)     // Flowing Water
+val SoundBgForestGreen = Color(0xFF3FA36C)   // Forest
+val SoundBgMintTeal = Color(0xFF4E9D98)      // Wind
+val SoundBgMeadowGreen = Color(0xFF57B368)   // Birds
 
-val LunivaBadgeFreeBg = Color(0xFF1A2D3D)
-val LunivaBadgeFreeText = Color(0xFF8FD3C8)
-val LunivaBadgePremiumBg = Color(0xFF28224A)
-val LunivaBadgePremiumText = Color(0xFFC6BAFF)
-val LunivaSuccessSoft = Color(0xFF81C7B8)
-val LunivaWarningSoft = Color(0xFFE0BA84)
+val SoundBgRoyalViolet = Color(0xFF7B5CE0)   // Music Box
+val SoundBgPianoBlue = Color(0xFF3554B8)     // Gentle Piano
+val SoundBgLullabyIndigo = Color(0xFF4B46A8) // Lullaby
+
+// Shortcut pill accents on Home
+val ShortcutSoundsColor = Color(0xFF23A9B5)
+val ShortcutFavoritesColor = Color(0xFFE85D8A)
+val ShortcutTimerColor = Color(0xFF8E5CE6)
+val ShortcutSettingsColor = Color(0xFF3FA36C)

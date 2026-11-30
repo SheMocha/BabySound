@@ -13,7 +13,7 @@ class LunivaAppContainer(application: Application) {
         LunivaPreferences(application.applicationContext)
     }
     val audioController: LunivaAudioController by lazy {
-        LunivaAudioController(application.applicationContext)
+        LunivaAudioController(application.applicationContext, catalogRepository)
     }
 }
 

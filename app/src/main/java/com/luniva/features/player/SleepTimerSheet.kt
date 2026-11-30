@@ -44,14 +44,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.luniva.audio.timer.SleepTimerState
-import com.luniva.core.theme.LunivaBackground
-import com.luniva.core.theme.LunivaOutline
-import com.luniva.core.theme.LunivaPrimaryAccent
-import com.luniva.core.theme.LunivaSurface
-import com.luniva.core.theme.LunivaSurfaceElevated
-import com.luniva.core.theme.LunivaSurfaceSecondary
-import com.luniva.core.theme.LunivaTextPrimary
-import com.luniva.core.theme.LunivaTextSecondary
+import com.luniva.core.theme.LunivaCreamWhite
+import com.luniva.core.theme.LunivaMutedCloud
+import com.luniva.core.theme.LunivaNightBlue
+import com.luniva.core.theme.LunivaNightBlueDeep
+import com.luniva.core.theme.LunivaSoftCloud
+import com.luniva.core.theme.LunivaSurfaceCard
+import com.luniva.core.theme.LunivaSurfaceSoft
+import com.luniva.core.theme.LunivaWarmYellow
 
 private val TIMER_PRESETS_MINUTES = listOf(15, 30, 45, 60, 90)
 
@@ -71,9 +71,9 @@ fun SleepTimerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = LunivaSurface,
-        contentColor = LunivaTextPrimary,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        containerColor = LunivaNightBlue,
+        contentColor = LunivaCreamWhite,
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ) {
         Column(
             modifier = Modifier
@@ -90,13 +90,13 @@ fun SleepTimerSheet(
                 Icon(
                     imageVector = Icons.Rounded.Timer,
                     contentDescription = null,
-                    tint = LunivaPrimaryAccent
+                    tint = LunivaWarmYellow
                 )
                 Column {
                     Text(
                         text = stringResource(id = R.string.player_timer_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = LunivaTextPrimary
+                        color = LunivaCreamWhite
                     )
                     if (timerState.isActive) {
                         Text(
@@ -105,13 +105,13 @@ fun SleepTimerSheet(
                                 timerState.formattedRemaining()
                             ),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = LunivaPrimaryAccent
+                            color = LunivaWarmYellow
                         )
                     }
                 }
             }
 
-            // Preset chips: 15, 30, 45, 60, 90 min
+            // Friendly rounded preset pills: 15, 30, 45, 60, 90 min
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -124,15 +124,15 @@ fun SleepTimerSheet(
                             onDismiss()
                         },
                         modifier = Modifier.testTag("timer_preset_$minutes"),
-                        shape = RoundedCornerShape(16.dp),
-                        color = LunivaSurfaceSecondary,
-                        border = BorderStroke(1.dp, LunivaOutline)
+                        shape = RoundedCornerShape(18.dp),
+                        color = LunivaSurfaceCard,
+                        border = BorderStroke(1.dp, LunivaMutedCloud.copy(alpha = 0.35f))
                     ) {
                         Text(
                             text = stringResource(id = R.string.player_timer_minutes_format, minutes),
                             style = MaterialTheme.typography.labelLarge,
-                            color = LunivaTextPrimary,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                            color = LunivaCreamWhite,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
                         )
                     }
                 }
@@ -149,20 +149,18 @@ fun SleepTimerSheet(
                     onValueChange = { input ->
                         customMinutesText = input.filter { it.isDigit() }.take(3)
                     },
-                    label = {
-                        Text(text = stringResource(id = R.string.player_timer_custom))
-                    },
+                    label = { Text(text = stringResource(id = R.string.player_timer_custom)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = LunivaPrimaryAccent,
-                        unfocusedBorderColor = LunivaOutline,
-                        focusedTextColor = LunivaTextPrimary,
-                        unfocusedTextColor = LunivaTextPrimary,
-                        focusedLabelColor = LunivaPrimaryAccent,
-                        unfocusedLabelColor = LunivaTextSecondary
+                        focusedBorderColor = LunivaWarmYellow,
+                        unfocusedBorderColor = LunivaMutedCloud.copy(alpha = 0.45f),
+                        focusedTextColor = LunivaCreamWhite,
+                        unfocusedTextColor = LunivaCreamWhite,
+                        focusedLabelColor = LunivaWarmYellow,
+                        unfocusedLabelColor = LunivaSoftCloud
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("timer_custom_input")
@@ -177,12 +175,12 @@ fun SleepTimerSheet(
                         }
                     },
                     enabled = parsedCustom != null && parsedCustom in 1..480,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = LunivaPrimaryAccent,
-                        contentColor = LunivaBackground,
-                        disabledContainerColor = LunivaSurfaceElevated,
-                        disabledContentColor = LunivaTextSecondary
+                        containerColor = LunivaWarmYellow,
+                        contentColor = LunivaNightBlueDeep,
+                        disabledContainerColor = LunivaSurfaceSoft,
+                        disabledContentColor = LunivaMutedCloud
                     ),
                     modifier = Modifier
                         .height(54.dp)
@@ -195,11 +193,11 @@ fun SleepTimerSheet(
                 }
             }
 
-            // Gradual fade-out preference toggle
+            // Gradual fade-out toggle
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = LunivaSurfaceSecondary,
-                border = BorderStroke(1.dp, LunivaOutline)
+                shape = RoundedCornerShape(18.dp),
+                color = LunivaSurfaceCard,
+                border = BorderStroke(1.dp, LunivaMutedCloud.copy(alpha = 0.25f))
             ) {
                 Row(
                     modifier = Modifier
@@ -211,7 +209,7 @@ fun SleepTimerSheet(
                     Text(
                         text = stringResource(id = R.string.player_timer_fade_out),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = LunivaTextPrimary,
+                        color = LunivaCreamWhite,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -220,10 +218,10 @@ fun SleepTimerSheet(
                         onCheckedChange = onToggleFadeOut,
                         modifier = Modifier.testTag("timer_fade_out_switch"),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = LunivaBackground,
-                            checkedTrackColor = LunivaPrimaryAccent,
-                            uncheckedThumbColor = LunivaTextSecondary,
-                            uncheckedTrackColor = LunivaBackground
+                            checkedThumbColor = LunivaNightBlueDeep,
+                            checkedTrackColor = LunivaWarmYellow,
+                            uncheckedThumbColor = LunivaSoftCloud,
+                            uncheckedTrackColor = LunivaNightBlueDeep
                         )
                     )
                 }
@@ -235,8 +233,8 @@ fun SleepTimerSheet(
                         onCancelTimer()
                         onDismiss()
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, LunivaOutline),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, LunivaCreamWhite.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -245,12 +243,12 @@ fun SleepTimerSheet(
                     Icon(
                         imageVector = Icons.Rounded.TimerOff,
                         contentDescription = null,
-                        tint = LunivaTextPrimary
+                        tint = LunivaCreamWhite
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(id = R.string.player_timer_cancel),
-                        color = LunivaTextPrimary
+                        color = LunivaCreamWhite
                     )
                 }
             }

@@ -1,14 +1,37 @@
 package com.luniva.data.repositories
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import com.example.R
+import com.luniva.core.theme.SoundBgAmber
+import com.luniva.core.theme.SoundBgAquaGreen
+import com.luniva.core.theme.SoundBgCoralRose
+import com.luniva.core.theme.SoundBgForestGreen
+import com.luniva.core.theme.SoundBgIndigo
+import com.luniva.core.theme.SoundBgLavender
+import com.luniva.core.theme.SoundBgLullabyIndigo
+import com.luniva.core.theme.SoundBgMagenta
+import com.luniva.core.theme.SoundBgMeadowGreen
+import com.luniva.core.theme.SoundBgMintTeal
+import com.luniva.core.theme.SoundBgOceanBlue
+import com.luniva.core.theme.SoundBgOrange
+import com.luniva.core.theme.SoundBgPeriwinkle
+import com.luniva.core.theme.SoundBgPianoBlue
+import com.luniva.core.theme.SoundBgPurple
+import com.luniva.core.theme.SoundBgRainTurquoise
+import com.luniva.core.theme.SoundBgRosePink
+import com.luniva.core.theme.SoundBgRoyalViolet
+import com.luniva.core.theme.SoundBgSkyBlue
+import com.luniva.core.theme.SoundBgSoftBlue
+import com.luniva.core.theme.SoundBgTeal
+import com.luniva.core.theme.SoundBgTurquoise
 import com.luniva.data.models.SoundCategory
-import com.luniva.data.models.SoundIconKey
+import com.luniva.data.models.SoundIllustrationType
 import com.luniva.data.models.SoundItem
 
 /**
- * Provides the full 21-sound Luniva catalog across 5 categories and verifies each local
- * audio asset against Android's AssetManager so missing files are never presented as playable.
+ * Provides all 22 illustrated Luniva sleep sounds across 4 categories (Household, Baby Sounds,
+ * Nature, Sleep Music) and verifies every bundled local .wav file against AssetManager.
  */
 class SoundCatalogRepository(context: Context) {
 
@@ -17,8 +40,7 @@ class SoundCatalogRepository(context: Context) {
     }.getOrDefault(emptySet())
 
     val allSounds: List<SoundItem> = rawCatalog().map { item ->
-        val exists = item.assetFileName != null && availableAssetFiles.contains(item.assetFileName)
-        item.copy(isAssetAvailable = exists)
+        item.copy(isAssetAvailable = availableAssetFiles.contains(item.assetFileName))
     }
 
     fun getById(id: String?): SoundItem? = allSounds.firstOrNull { it.id == id }
@@ -27,196 +49,232 @@ class SoundCatalogRepository(context: Context) {
         return if (category == null) allSounds else allSounds.filter { it.category == category }
     }
 
-    fun getRecommendedPlayable(): List<SoundItem> =
-        allSounds.filter { it.isRecommended && it.isPlayableNow }
+    fun getDefaultSound(): SoundItem =
+        allSounds.firstOrNull { it.id == "rain" && it.isPlayableNow }
+            ?: allSounds.firstOrNull { it.isPlayableNow }
+            ?: allSounds.first()
 
-    fun getDefaultQuickPlaySound(): SoundItem =
-        allSounds.firstOrNull { it.id == "gentle_rain" && it.isPlayableNow }
-            ?: allSounds.first { it.isPlayableNow }
+    fun getNextSound(currentId: String?): SoundItem {
+        val playable = allSounds.filter { it.isPlayableNow }.ifEmpty { allSounds }
+        val index = playable.indexOfFirst { it.id == currentId }
+        return if (index == -1) playable.first() else playable[(index + 1) % playable.size]
+    }
+
+    fun getPreviousSound(currentId: String?): SoundItem {
+        val playable = allSounds.filter { it.isPlayableNow }.ifEmpty { allSounds }
+        val index = playable.indexOfFirst { it.id == currentId }
+        return if (index == -1) playable.last() else playable[(index - 1 + playable.size) % playable.size]
+    }
+
+    fun getFirstInCategory(category: SoundCategory): SoundItem? =
+        allSounds.firstOrNull { it.category == category && it.isPlayableNow }
+            ?: allSounds.firstOrNull { it.category == category }
 
     private fun rawCatalog(): List<SoundItem> = listOf(
-        // WHITE NOISE
-        SoundItem(
-            id = "white_noise",
-            titleRes = R.string.sound_white_noise,
-            category = SoundCategory.WHITE_NOISE,
-            iconKey = SoundIconKey.WHITE_NOISE,
-            assetFileName = "white_noise.wav",
-            isPremium = false,
-            isRecommended = true
-        ),
-        SoundItem(
-            id = "pink_noise",
-            titleRes = R.string.sound_pink_noise,
-            category = SoundCategory.WHITE_NOISE,
-            iconKey = SoundIconKey.PINK_NOISE,
-            assetFileName = "pink_noise.wav",
-            isPremium = false,
-            isRecommended = true
-        ),
-        SoundItem(
-            id = "brown_noise",
-            titleRes = R.string.sound_brown_noise,
-            category = SoundCategory.WHITE_NOISE,
-            iconKey = SoundIconKey.BROWN_NOISE,
-            assetFileName = "brown_noise.wav",
-            isPremium = false
-        ),
-
-        // BABY SOUNDS
-        SoundItem(
-            id = "womb_sounds",
-            titleRes = R.string.sound_womb,
-            category = SoundCategory.BABY_SOUNDS,
-            iconKey = SoundIconKey.WOMB,
-            assetFileName = null,
-            isPremium = true
-        ),
-        SoundItem(
-            id = "heartbeat",
-            titleRes = R.string.sound_heartbeat,
-            category = SoundCategory.BABY_SOUNDS,
-            iconKey = SoundIconKey.HEARTBEAT,
-            assetFileName = "heartbeat.wav",
-            isPremium = false,
-            isRecommended = true
-        ),
-        SoundItem(
-            id = "gentle_shushing",
-            titleRes = R.string.sound_shushing,
-            category = SoundCategory.BABY_SOUNDS,
-            iconKey = SoundIconKey.SHUSHING,
-            assetFileName = null,
-            isPremium = true
-        ),
-        SoundItem(
-            id = "soft_breathing",
-            titleRes = R.string.sound_breathing,
-            category = SoundCategory.BABY_SOUNDS,
-            iconKey = SoundIconKey.BREATHING,
-            assetFileName = null,
-            isPremium = true
-        ),
-
-        // NATURE
-        SoundItem(
-            id = "gentle_rain",
-            titleRes = R.string.sound_gentle_rain,
-            category = SoundCategory.NATURE,
-            iconKey = SoundIconKey.GENTLE_RAIN,
-            assetFileName = "gentle_rain.wav",
-            isPremium = false,
-            isRecommended = true
-        ),
-        SoundItem(
-            id = "heavy_rain",
-            titleRes = R.string.sound_heavy_rain,
-            category = SoundCategory.NATURE,
-            iconKey = SoundIconKey.HEAVY_RAIN,
-            assetFileName = null,
-            isPremium = true
-        ),
-        SoundItem(
-            id = "ocean_waves",
-            titleRes = R.string.sound_ocean_waves,
-            category = SoundCategory.NATURE,
-            iconKey = SoundIconKey.OCEAN_WAVES,
-            assetFileName = "ocean_waves.wav",
-            isPremium = false,
-            isRecommended = true
-        ),
-        SoundItem(
-            id = "forest_ambience",
-            titleRes = R.string.sound_forest,
-            category = SoundCategory.NATURE,
-            iconKey = SoundIconKey.FOREST,
-            assetFileName = null,
-            isPremium = true
-        ),
-        SoundItem(
-            id = "flowing_water",
-            titleRes = R.string.sound_flowing_water,
-            category = SoundCategory.NATURE,
-            iconKey = SoundIconKey.FLOWING_WATER,
-            assetFileName = null,
-            isPremium = true
-        ),
-        SoundItem(
-            id = "gentle_wind",
-            titleRes = R.string.sound_gentle_wind,
-            category = SoundCategory.NATURE,
-            iconKey = SoundIconKey.GENTLE_WIND,
-            assetFileName = null,
-            isPremium = true
-        ),
-
-        // HOUSEHOLD
-        SoundItem(
-            id = "electric_fan",
-            titleRes = R.string.sound_electric_fan,
-            category = SoundCategory.HOUSEHOLD,
-            iconKey = SoundIconKey.ELECTRIC_FAN,
-            assetFileName = "electric_fan.wav",
-            isPremium = false
-        ),
+        // ==================== HOUSEHOLD (8) ====================
         SoundItem(
             id = "hair_dryer",
             titleRes = R.string.sound_hair_dryer,
             category = SoundCategory.HOUSEHOLD,
-            iconKey = SoundIconKey.HAIR_DRYER,
-            assetFileName = null,
-            isPremium = true
+            illustrationType = SoundIllustrationType.HAIR_DRYER,
+            backgroundColor = SoundBgOrange,
+            secondaryColor = Color(0xFFD66A22),
+            assetFileName = "hair_dryer.wav"
+        ),
+        SoundItem(
+            id = "washing_machine",
+            titleRes = R.string.sound_washing_machine,
+            category = SoundCategory.HOUSEHOLD,
+            illustrationType = SoundIllustrationType.WASHING_MACHINE,
+            backgroundColor = SoundBgTeal,
+            secondaryColor = Color(0xFF1F7A94),
+            assetFileName = "washing_machine.wav"
         ),
         SoundItem(
             id = "vacuum_cleaner",
             titleRes = R.string.sound_vacuum,
             category = SoundCategory.HOUSEHOLD,
-            iconKey = SoundIconKey.VACUUM,
-            assetFileName = null,
-            isPremium = true
+            illustrationType = SoundIllustrationType.VACUUM_CLEANER,
+            backgroundColor = SoundBgPurple,
+            secondaryColor = Color(0xFF6B3EC4),
+            assetFileName = "vacuum_cleaner.wav"
+        ),
+        SoundItem(
+            id = "electric_fan",
+            titleRes = R.string.sound_electric_fan,
+            category = SoundCategory.HOUSEHOLD,
+            illustrationType = SoundIllustrationType.ELECTRIC_FAN,
+            backgroundColor = SoundBgSkyBlue,
+            secondaryColor = Color(0xFF237AC4),
+            assetFileName = "electric_fan.wav"
+        ),
+        SoundItem(
+            id = "shower",
+            titleRes = R.string.sound_shower,
+            category = SoundCategory.HOUSEHOLD,
+            illustrationType = SoundIllustrationType.SHOWER,
+            backgroundColor = SoundBgTurquoise,
+            secondaryColor = Color(0xFF148E84),
+            assetFileName = "shower.wav"
         ),
         SoundItem(
             id = "air_conditioner",
             titleRes = R.string.sound_air_conditioner,
             category = SoundCategory.HOUSEHOLD,
-            iconKey = SoundIconKey.AIR_CONDITIONER,
-            assetFileName = null,
-            isPremium = true
+            illustrationType = SoundIllustrationType.AIR_CONDITIONER,
+            backgroundColor = SoundBgPeriwinkle,
+            secondaryColor = Color(0xFF3E5DC2),
+            assetFileName = "air_conditioner.wav"
+        ),
+        SoundItem(
+            id = "car_engine",
+            titleRes = R.string.sound_car_engine,
+            category = SoundCategory.HOUSEHOLD,
+            illustrationType = SoundIllustrationType.CAR_ENGINE,
+            backgroundColor = SoundBgAmber,
+            secondaryColor = Color(0xFFC2791D),
+            assetFileName = "car_engine.wav"
+        ),
+        SoundItem(
+            id = "train",
+            titleRes = R.string.sound_train,
+            category = SoundCategory.HOUSEHOLD,
+            illustrationType = SoundIllustrationType.TRAIN,
+            backgroundColor = SoundBgMagenta,
+            secondaryColor = Color(0xFF9F336B),
+            assetFileName = "train.wav"
         ),
 
-        // LULLABIES
+        // ==================== BABY SOUNDS (5) ====================
         SoundItem(
-            id = "gentle_piano",
-            titleRes = R.string.sound_gentle_piano,
-            category = SoundCategory.LULLABIES,
-            iconKey = SoundIconKey.GENTLE_PIANO,
-            assetFileName = null,
-            isPremium = true
+            id = "heartbeat",
+            titleRes = R.string.sound_heartbeat,
+            category = SoundCategory.BABY_SOUNDS,
+            illustrationType = SoundIllustrationType.HEARTBEAT,
+            backgroundColor = SoundBgRosePink,
+            secondaryColor = Color(0xFFC43B68),
+            assetFileName = "heartbeat.wav"
         ),
+        SoundItem(
+            id = "womb_sound",
+            titleRes = R.string.sound_womb,
+            category = SoundCategory.BABY_SOUNDS,
+            illustrationType = SoundIllustrationType.WOMB_SOUND,
+            backgroundColor = SoundBgCoralRose,
+            secondaryColor = Color(0xFFB33E57),
+            assetFileName = "womb_sound.wav"
+        ),
+        SoundItem(
+            id = "gentle_shushing",
+            titleRes = R.string.sound_shushing,
+            category = SoundCategory.BABY_SOUNDS,
+            illustrationType = SoundIllustrationType.GENTLE_SHUSHING,
+            backgroundColor = SoundBgLavender,
+            secondaryColor = Color(0xFF724BC4),
+            assetFileName = "gentle_shushing.wav"
+        ),
+        SoundItem(
+            id = "soft_breathing",
+            titleRes = R.string.sound_breathing,
+            category = SoundCategory.BABY_SOUNDS,
+            illustrationType = SoundIllustrationType.SOFT_BREATHING,
+            backgroundColor = SoundBgIndigo,
+            secondaryColor = Color(0xFF3F4DB0),
+            assetFileName = "soft_breathing.wav"
+        ),
+        SoundItem(
+            id = "white_noise",
+            titleRes = R.string.sound_white_noise,
+            category = SoundCategory.BABY_SOUNDS,
+            illustrationType = SoundIllustrationType.WHITE_NOISE,
+            backgroundColor = SoundBgSoftBlue,
+            secondaryColor = Color(0xFF3E6ED1),
+            assetFileName = "white_noise.wav"
+        ),
+
+        // ==================== NATURE (6) ====================
+        SoundItem(
+            id = "rain",
+            titleRes = R.string.sound_rain,
+            category = SoundCategory.NATURE,
+            illustrationType = SoundIllustrationType.RAIN,
+            backgroundColor = SoundBgRainTurquoise,
+            secondaryColor = Color(0xFF178491),
+            assetFileName = "rain.wav"
+        ),
+        SoundItem(
+            id = "ocean_waves",
+            titleRes = R.string.sound_ocean_waves,
+            category = SoundCategory.NATURE,
+            illustrationType = SoundIllustrationType.OCEAN_WAVES,
+            backgroundColor = SoundBgOceanBlue,
+            secondaryColor = Color(0xFF1856A3),
+            assetFileName = "ocean_waves.wav"
+        ),
+        SoundItem(
+            id = "flowing_water",
+            titleRes = R.string.sound_flowing_water,
+            category = SoundCategory.NATURE,
+            illustrationType = SoundIllustrationType.FLOWING_WATER,
+            backgroundColor = SoundBgAquaGreen,
+            secondaryColor = Color(0xFF1E947A),
+            assetFileName = "flowing_water.wav"
+        ),
+        SoundItem(
+            id = "forest",
+            titleRes = R.string.sound_forest,
+            category = SoundCategory.NATURE,
+            illustrationType = SoundIllustrationType.FOREST,
+            backgroundColor = SoundBgForestGreen,
+            secondaryColor = Color(0xFF2B7D50),
+            assetFileName = "forest.wav"
+        ),
+        SoundItem(
+            id = "wind",
+            titleRes = R.string.sound_wind,
+            category = SoundCategory.NATURE,
+            illustrationType = SoundIllustrationType.WIND,
+            backgroundColor = SoundBgMintTeal,
+            secondaryColor = Color(0xFF357C78),
+            assetFileName = "wind.wav"
+        ),
+        SoundItem(
+            id = "birds",
+            titleRes = R.string.sound_birds,
+            category = SoundCategory.NATURE,
+            illustrationType = SoundIllustrationType.BIRDS,
+            backgroundColor = SoundBgMeadowGreen,
+            secondaryColor = Color(0xFF3E8E4C),
+            assetFileName = "birds.wav"
+        ),
+
+        // ==================== SLEEP MUSIC (3) ====================
         SoundItem(
             id = "music_box",
             titleRes = R.string.sound_music_box,
-            category = SoundCategory.LULLABIES,
-            iconKey = SoundIconKey.MUSIC_BOX,
-            assetFileName = null,
-            isPremium = true
+            category = SoundCategory.SLEEP_MUSIC,
+            illustrationType = SoundIllustrationType.MUSIC_BOX,
+            backgroundColor = SoundBgRoyalViolet,
+            secondaryColor = Color(0xFF5A3DC0),
+            assetFileName = "music_box.wav"
         ),
         SoundItem(
-            id = "soft_lullaby",
-            titleRes = R.string.sound_soft_lullaby,
-            category = SoundCategory.LULLABIES,
-            iconKey = SoundIconKey.SOFT_LULLABY,
-            assetFileName = "soft_lullaby.wav",
-            isPremium = false,
-            isRecommended = true
+            id = "gentle_piano",
+            titleRes = R.string.sound_gentle_piano,
+            category = SoundCategory.SLEEP_MUSIC,
+            illustrationType = SoundIllustrationType.GENTLE_PIANO,
+            backgroundColor = SoundBgPianoBlue,
+            secondaryColor = Color(0xFF233B94),
+            assetFileName = "gentle_piano.wav"
         ),
         SoundItem(
-            id = "dreamy_ambient",
-            titleRes = R.string.sound_dreamy_ambient,
-            category = SoundCategory.LULLABIES,
-            iconKey = SoundIconKey.DREAMY_AMBIENT,
-            assetFileName = null,
-            isPremium = true
+            id = "lullaby",
+            titleRes = R.string.sound_lullaby,
+            category = SoundCategory.SLEEP_MUSIC,
+            illustrationType = SoundIllustrationType.LULLABY,
+            backgroundColor = SoundBgLullabyIndigo,
+            secondaryColor = Color(0xFF322D87),
+            assetFileName = "lullaby.wav"
         )
     )
 }

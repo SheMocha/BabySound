@@ -20,12 +20,9 @@ import kotlinx.coroutines.launch
 
 data class LunivaUiState(
     val allSounds: List<SoundItem> = emptyList(),
-    val recommendedSounds: List<SoundItem> = emptyList(),
-    val recentSounds: List<SoundItem> = emptyList(),
     val favoriteSounds: List<SoundItem> = emptyList(),
     val favoriteIds: Set<String> = emptySet(),
     val quickPlaySound: SoundItem? = null,
-    val hasLastPlayedHistory: Boolean = false,
     val activeSound: SoundItem? = null,
     val playback: PlaybackUiState = PlaybackUiState(),
     val defaultVolume: Float = 0.70f,
@@ -44,21 +41,15 @@ class LunivaViewModel(
     ) { prefs: UserPreferencesData, playback: PlaybackUiState ->
         val all = catalog.allSounds
         val lastPlayed = catalog.getById(prefs.lastPlayedSoundId)?.takeIf { it.isPlayableNow }
-        val quickPlay = lastPlayed ?: catalog.getDefaultQuickPlaySound()
-        val recents = prefs.recentSoundIds
-            .mapNotNull { catalog.getById(it) }
-            .filter { it.isPlayableNow }
+        val quickPlay = lastPlayed ?: catalog.getDefaultSound()
         val favorites = all.filter { prefs.favoriteSoundIds.contains(it.id) }
         val activeSound = catalog.getById(playback.currentSoundId)
 
         LunivaUiState(
             allSounds = all,
-            recommendedSounds = catalog.getRecommendedPlayable(),
-            recentSounds = recents,
             favoriteSounds = favorites,
             favoriteIds = prefs.favoriteSoundIds,
             quickPlaySound = quickPlay,
-            hasLastPlayedHistory = lastPlayed != null,
             activeSound = activeSound,
             playback = playback,
             defaultVolume = prefs.defaultVolume,
@@ -69,8 +60,7 @@ class LunivaViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = LunivaUiState(
             allSounds = catalog.allSounds,
-            recommendedSounds = catalog.getRecommendedPlayable(),
-            quickPlaySound = catalog.getDefaultQuickPlaySound()
+            quickPlaySound = catalog.getDefaultSound()
         )
     )
 
@@ -80,22 +70,27 @@ class LunivaViewModel(
 
     fun getSoundById(soundId: String?): SoundItem? = catalog.getById(soundId)
 
-    fun soundsForCategory(category: SoundCategory?): List<SoundItem> =
-        catalog.getByCategory(category)
+    fun getDefaultSound(): SoundItem = catalog.getDefaultSound()
+
+    fun getNextSound(currentSoundId: String?): SoundItem = catalog.getNextSound(currentSoundId)
+
+    fun getPreviousSound(currentSoundId: String?): SoundItem = catalog.getPreviousSound(currentSoundId)
+
+    fun getFirstSoundInCategory(category: SoundCategory): SoundItem? =
+        catalog.getFirstInCategory(category)
 
     fun playSound(sound: SoundItem) {
         if (!sound.isPlayableNow) return
         audioController.playSound(sound)
     }
 
-    fun quickPlay() {
+    fun startHomeQuickPlay(): SoundItem {
         val state = uiState.value
-        val target = state.activeSound ?: state.quickPlaySound ?: return
-        if (state.activeSound?.id == target.id && state.playback.isPlaying) {
-            audioController.pause()
-        } else {
+        val target = state.activeSound ?: state.quickPlaySound ?: catalog.getDefaultSound()
+        if (!state.playback.isPlaying || state.activeSound?.id != target.id) {
             audioController.playSound(target)
         }
+        return target
     }
 
     fun togglePlayPauseFor(sound: SoundItem) {
@@ -109,7 +104,7 @@ class LunivaViewModel(
     }
 
     fun toggleCurrentPlayPause() {
-        val fallback = uiState.value.activeSound ?: uiState.value.quickPlaySound
+        val fallback = uiState.value.activeSound ?: uiState.value.quickPlaySound ?: catalog.getDefaultSound()
         audioController.togglePlayPause(fallback)
     }
 
