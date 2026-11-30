@@ -1,0 +1,6 @@
+{
+  "name": "Luniva",
+  "description": "Gentle Sounds. Peaceful Nights. Premium offline baby sleep sounds with background Media3 playback and sleep timer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
