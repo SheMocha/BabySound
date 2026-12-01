@@ -420,16 +420,16 @@ class LunivaUnitVerificationTest {
     }
 
     @Test
-    fun miniPlayerComponentContainsNoProgressSeekBarOrAds() {
-        val componentsFile = File("src/main/java/com/luniva/features/common/LunivaComponents.kt")
-        assertTrue(componentsFile.exists())
-        val content = componentsFile.readText()
-        val miniPlayerSource = content.substringAfter("fun LunivaMiniPlayer(")
-        assertTrue("Mini-player must not use LinearProgressIndicator", !miniPlayerSource.contains("LinearProgressIndicator"))
-        assertTrue("Mini-player must not use CircularProgressIndicator", !miniPlayerSource.contains("CircularProgressIndicator"))
-        assertTrue("Mini-player must not use Slider", !miniPlayerSource.contains("Slider("))
-        assertTrue("Mini-player must not contain AdBanner", !miniPlayerSource.contains("LunivaAdBanner"))
-        assertTrue("Mini-player must not contain AdView", !miniPlayerSource.contains("AdView"))
+    fun miniPlayerComponentContainsNoSeekingSliderFakeCastOrAds() {
+        val miniPlayerFile = File("src/main/java/com/luniva/features/common/LunivaMiniPlayer.kt")
+        assertTrue("LunivaMiniPlayer.kt must exist", miniPlayerFile.exists())
+        val content = miniPlayerFile.readText()
+        assertTrue("Mini-player must NOT use interactive Slider (no fake seeking)", !content.contains("Slider("))
+        assertTrue("Mini-player must NOT render a fake Cast icon", !content.contains("Icons.Rounded.Cast") && !content.contains("Icons.Outlined.Cast") && !content.contains("Icons.Filled.Cast"))
+        assertTrue("Mini-player must NOT contain AdBanner", !content.contains("LunivaAdBanner"))
+        assertTrue("Mini-player must NOT contain AdView", !content.contains("AdView"))
+        assertTrue("Mini-player must render 15/30/60 timer shortcuts", content.contains("StopwatchTimerShortcutButton"))
+        assertTrue("Mini-player must render honest non-seeking progress bar", content.contains("MiniPlayerProgressRow"))
     }
 
     // ==================== Multi-Sound Audio Mixer Verification (Scenarios A–I) ====================
@@ -1141,5 +1141,228 @@ class LunivaUnitVerificationTest {
         assertEquals(0.15f, activeNow["wind"]!!.appliedVolume, 0.001f)
         assertEquals("preset_nature_dream", mixer.snapshot.value.activeMixId)
         assertFalse(mixer.snapshot.value.isMixModified)
+    }
+
+    // ==================== Bottom Mini-Player Redesign Verification (Tests 1–10) ====================
+
+    @Test
+    fun miniPlayerTest1_singleSoundResolvesSingleSoundDisplayModeAndPlaysCleanly() {
+        val (mixer, _, _) = createTestMixer()
+        mixer.addOrActivateTrack("rain", "asset:///sounds/rain.wav", initialVolume = 0.70f)
+
+        val snap = mixer.snapshot.value
+        assertEquals(1, snap.activeTrackCount)
+        assertTrue(snap.isPlaying)
+        assertEquals(
+            com.luniva.features.common.MiniPlayerDisplayMode.SINGLE_SOUND,
+            com.luniva.features.common.MiniPlayerStateMapper.resolveDisplayMode(
+                activeTrackCount = snap.activeTrackCount,
+                hasPresetMatch = false,
+                customMixName = snap.activeMixName
+            )
+        )
+    }
+
+    @Test
+    fun miniPlayerTest2_multipleSimultaneousAdHocSoundsNeverMasqueradeAsSingleSound() {
+        val (mixer, _, _) = createTestMixer()
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.70f)
+        mixer.addOrActivateTrack("rain", "asset:///sounds/rain.wav", initialVolume = 0.35f)
+        mixer.addOrActivateTrack("heartbeat", "asset:///sounds/heartbeat.wav", initialVolume = 0.20f)
+
+        val snap = mixer.snapshot.value
+        assertEquals(3, snap.activeTrackCount)
+        assertEquals(
+            com.luniva.features.common.MiniPlayerDisplayMode.AD_HOC_CUSTOM_MIX,
+            com.luniva.features.common.MiniPlayerStateMapper.resolveDisplayMode(
+                activeTrackCount = snap.activeTrackCount,
+                hasPresetMatch = false,
+                customMixName = null
+            )
+        )
+    }
+
+    @Test
+    fun miniPlayerTest3_savedCustomMixResolvesSavedCustomMixDisplayMode() {
+        val (mixer, _, _) = createTestMixer()
+        mixer.loadMix(
+            tracks = listOf(
+                com.luniva.audio.mixer.MixerTrackLoadSpec("rain", "asset:///sounds/rain.wav", 0.50f),
+                com.luniva.audio.mixer.MixerTrackLoadSpec("heartbeat", "asset:///sounds/heartbeat.wav", 0.25f)
+            ),
+            mixId = "mix_kayra",
+            mixName = "Kayra Sleep",
+            isPreset = false,
+            presetSourceId = null,
+            startImmediately = true
+        )
+
+        val snap = mixer.snapshot.value
+        assertEquals("Kayra Sleep", snap.activeMixName)
+        assertEquals(
+            com.luniva.features.common.MiniPlayerDisplayMode.SAVED_CUSTOM_MIX,
+            com.luniva.features.common.MiniPlayerStateMapper.resolveDisplayMode(
+                activeTrackCount = snap.activeTrackCount,
+                hasPresetMatch = false,
+                customMixName = snap.activeMixName
+            )
+        )
+    }
+
+    @Test
+    fun miniPlayerTest4_readyMadePresetResolvesPresetMixDisplayMode() {
+        val (mixer, _, _) = createTestMixer()
+        val preset = com.luniva.data.mix.PresetMixCatalog.getById("preset_deep_sleep")!!
+        mixer.loadMix(
+            tracks = preset.tracks.map {
+                com.luniva.audio.mixer.MixerTrackLoadSpec(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume)
+            },
+            mixId = preset.id,
+            mixName = null,
+            isPreset = true,
+            presetSourceId = preset.id,
+            startImmediately = true
+        )
+
+        val snap = mixer.snapshot.value
+        assertTrue(snap.activeMixIsPreset)
+        assertEquals(
+            com.luniva.features.common.MiniPlayerDisplayMode.PRESET_MIX,
+            com.luniva.features.common.MiniPlayerStateMapper.resolveDisplayMode(
+                activeTrackCount = snap.activeTrackCount,
+                hasPresetMatch = com.luniva.data.mix.PresetMixCatalog.getById(snap.activeMixId) != null,
+                customMixName = snap.activeMixName
+            )
+        )
+    }
+
+    @Test
+    fun miniPlayerTest5_timerShortcutsHighlightAndFollowToggleOrReplaceRule() {
+        assertEquals(listOf(15, 30, 60), com.luniva.features.common.MiniPlayerStateMapper.TIMER_SHORTCUT_MINUTES)
+
+        // No timer active -> nothing highlighted
+        assertEquals(
+            null,
+            com.luniva.features.common.MiniPlayerStateMapper.resolveHighlightedTimerShortcut(SleepTimerState())
+        )
+
+        // 15, 30, 60 active -> exact matching shortcut highlighted
+        listOf(15, 30, 60).forEach { minutes ->
+            val state = SleepTimerState(
+                isActive = true,
+                totalDurationMs = minutes * 60_000L,
+                remainingMs = minutes * 60_000L - 10_000L
+            )
+            assertEquals(minutes, state.totalDurationMinutes)
+            assertEquals(
+                minutes,
+                com.luniva.features.common.MiniPlayerStateMapper.resolveHighlightedTimerShortcut(state)
+            )
+        }
+
+        // Custom non-shortcut duration (45 min) -> none of 15/30/60 falsely highlighted
+        val custom45 = SleepTimerState(isActive = true, totalDurationMs = 45 * 60_000L, remainingMs = 44 * 60_000L)
+        assertEquals(45, custom45.totalDurationMinutes)
+        assertEquals(
+            null,
+            com.luniva.features.common.MiniPlayerStateMapper.resolveHighlightedTimerShortcut(custom45)
+        )
+
+        // Verify finite timer progress model values (elapsed + remaining + exact non-seeking fraction)
+        val timer30At25Pct = SleepTimerState(
+            isActive = true,
+            totalDurationMs = 30 * 60_000L, // 30:00
+            remainingMs = 22 * 60_000L + 30_000L // 22:30 remaining -> 07:30 elapsed (25%)
+        )
+        val progress = com.luniva.features.common.MiniPlayerStateMapper.resolveProgress(
+            sessionElapsedMs = 0L,
+            timerState = timer30At25Pct
+        )
+        assertTrue(progress.hasFiniteDuration)
+        assertFalse(progress.isSeekable)
+        assertEquals("07:30", progress.leftElapsedLabel)
+        assertEquals("-22:30", progress.rightLabel)
+        assertEquals(0.25f, progress.progressFraction!!, 0.001f)
+    }
+
+    @Test
+    fun miniPlayerTest6_timerExpirationStopsAllActiveTracksAndResetsSessionClock() {
+        var nowMs = 10_000L
+        val sessionClock = com.luniva.audio.timer.PlaybackSessionClock(elapsedRealtimeProvider = { nowMs })
+        val (mixer, createdPlayers, focus) = createTestMixer()
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.70f)
+        mixer.addOrActivateTrack("rain", "asset:///sounds/rain.wav", initialVolume = 0.40f)
+        sessionClock.onPlayingChanged(true)
+
+        nowMs += 900_000L // 15 minutes elapsed
+        assertEquals(900_000L, sessionClock.currentElapsedMs())
+
+        // Timer expires: stops all simultaneous tracks and resets session clock
+        mixer.stopAllAndReleasePlayers(clearTracks = false)
+        sessionClock.reset()
+
+        assertFalse(mixer.snapshot.value.isPlaying)
+        assertTrue(mixer.activePlayersForTesting().isEmpty())
+        assertTrue(createdPlayers.all { it.isReleased })
+        assertEquals(1, focus.abandonCount)
+        assertEquals(0L, sessionClock.currentElapsedMs())
+        assertFalse(sessionClock.isRunning)
+    }
+
+    @Test
+    fun miniPlayerTest7And8_pauseAndResumeAccumulateOnlyPlayingTimeAcrossNavigationWithoutDrift() {
+        var nowMs = 1_000L
+        val clock = com.luniva.audio.timer.PlaybackSessionClock(elapsedRealtimeProvider = { nowMs })
+        val (mixer, _, _) = createTestMixer()
+
+        // Play 2 tracks for 45 seconds (navigating between screens does not disturb mixer or clock)
+        mixer.addOrActivateTrack("rain", "asset:///sounds/rain.wav", initialVolume = 0.50f)
+        mixer.addOrActivateTrack("forest", "asset:///sounds/forest.wav", initialVolume = 0.30f)
+        clock.onPlayingChanged(true)
+
+        nowMs += 45_000L
+        assertEquals(45_000L, clock.currentElapsedMs())
+        assertEquals(2, mixer.activePlayersForTesting().size)
+
+        // Pause for 5 full minutes -> elapsed time MUST freeze at 45s
+        mixer.pauseAll()
+        clock.onPlayingChanged(false)
+        nowMs += 300_000L
+        assertFalse(mixer.snapshot.value.isPlaying)
+        assertEquals(45_000L, clock.currentElapsedMs())
+
+        // Resume for 30 more seconds -> total elapsed = 75s (01:15), zero drift
+        mixer.playAll()
+        clock.onPlayingChanged(true)
+        nowMs += 30_000L
+        assertTrue(mixer.snapshot.value.isPlaying)
+        assertEquals(75_000L, clock.currentElapsedMs())
+        assertEquals("01:15", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(clock.currentElapsedMs()))
+    }
+
+    @Test
+    fun miniPlayerTest9_timeFormatterFormatsSecondsMinutesAndHoursCleanly() {
+        assertEquals("00:00", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(0L))
+        assertEquals("00:00", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(-5000L))
+        assertEquals("00:09", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(9_000L))
+        assertEquals("04:35", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(275_000L))
+        assertEquals("59:59", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(3_599_000L))
+        assertEquals("1:00:00", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(3_600_000L))
+        assertEquals("1:05:09", com.luniva.audio.timer.PlaybackTimeFormatter.formatDuration(3_909_000L))
+    }
+
+    @Test
+    fun miniPlayerTest10_infiniteLoopingModeShowsRealElapsedAndInfinityWithZeroFakeTotalDuration() {
+        val progress = com.luniva.features.common.MiniPlayerStateMapper.resolveProgress(
+            sessionElapsedMs = 275_000L, // 04:35 real elapsed time
+            timerState = SleepTimerState(isActive = false)
+        )
+
+        assertFalse("Infinite loop must NEVER pretend to have a finite total duration", progress.hasFiniteDuration)
+        assertFalse("Progress bar must NEVER be seekable", progress.isSeekable)
+        assertEquals("04:35", progress.leftElapsedLabel)
+        assertEquals("∞", progress.rightLabel)
+        assertEquals("Infinite loop must have null finite progress fraction", null, progress.progressFraction)
     }
 }

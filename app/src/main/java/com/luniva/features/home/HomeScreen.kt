@@ -148,8 +148,8 @@ fun HomeScreen(
                 .heightIn(min = viewportHeight)
                 .widthIn(max = 560.dp)
                 .statusBarsPadding()
-                .then(if (!hasMiniPlayer) Modifier.navigationBarsPadding() else Modifier)
-                .padding(top = 16.dp, bottom = if (hasMiniPlayer) 96.dp else 22.dp),
+                .navigationBarsPadding()
+                .padding(top = 16.dp, bottom = if (hasMiniPlayer) 224.dp else 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {

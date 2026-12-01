@@ -13,7 +13,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
@@ -30,7 +33,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.compose.ui.res.stringResource
 import com.luniva.core.theme.LunivaNightBlue
 import com.luniva.features.common.LunivaMiniPlayer
 import com.luniva.features.common.LunivaViewModel
@@ -105,10 +107,17 @@ fun LunivaApp(viewModel: LunivaViewModel) {
     }
 
     val activeSound = uiState.activeSound
-    val activeMixLabel = uiState.activePreset?.let { stringResource(id = it.titleRes) }
-        ?: uiState.activeCustomMix?.name
-        ?: uiState.playback.activeMixName
-    val showMiniPlayer = !isPlayerRoute && activeSound != null && uiState.playback.hasActiveSession
+    val activeCustomMixName = if (uiState.activePreset == null) {
+        uiState.activeCustomMix?.name ?: uiState.playback.activeMixName
+    } else {
+        null
+    }
+    val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val showMiniPlayer = !isPlayerRoute &&
+        !showTimerSheet &&
+        !isKeyboardVisible &&
+        activeSound != null &&
+        uiState.playback.hasActiveSession
 
     Box(
         modifier = Modifier
@@ -347,7 +356,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
             }
         }
 
-        // Compact Bottom Mini-Player (strictly NO progress bar, seek bar, timeline, or ads)
+        // Redesigned Black Bottom Mini-Player Card (independent from Android notification controls)
         AnimatedVisibility(
             visible = showMiniPlayer,
             enter = slideInVertically { it },
@@ -357,9 +366,13 @@ fun LunivaApp(viewModel: LunivaViewModel) {
             if (activeSound != null) {
                 LunivaMiniPlayer(
                     sound = activeSound,
-                    activeTrackCount = uiState.activeTrackCount,
-                    activeMixLabel = activeMixLabel,
                     isPlaying = uiState.playback.isPlaying,
+                    activeTracks = uiState.mixerTracks,
+                    activeTrackCount = uiState.activeTrackCount,
+                    activePreset = uiState.activePreset,
+                    activeCustomMixName = activeCustomMixName,
+                    timerState = uiState.playback.timerState,
+                    sessionElapsedMs = uiState.playback.sessionElapsedMs,
                     onOpenPlayer = {
                         navController.navigate(LunivaRoutes.playerRoute(activeSound.id)) {
                             launchSingleTop = true
@@ -369,7 +382,11 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                         ensureNotificationPermissionOnce()
                         viewModel.toggleMixPlayPause(activeSound)
                     },
-                    onStop = { viewModel.stopPlayback() }
+                    onStop = { viewModel.stopPlayback() },
+                    onSelectTimerShortcut = { minutes ->
+                        ensureNotificationPermissionOnce()
+                        viewModel.selectOrToggleTimerShortcut(minutes)
+                    }
                 )
             }
         }

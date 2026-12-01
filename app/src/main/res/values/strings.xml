@@ -262,4 +262,13 @@
     <string name="cd_mix_studio">Open Mix Studio</string>
     <string name="cd_mix_more">More mix options</string>
     <string name="cd_mix_save">Save mix</string>
+
+    <!-- Bottom Mini-Player -->
+    <string name="mini_player_tap_to_open">Tap to open</string>
+    <string name="mini_player_custom_mix">Custom Mix</string>
+    <string name="mini_player_timer_shortcut_cd">Set %1$d minute sleep timer</string>
+    <string name="mini_player_timer_active_cd">Cancel %1$d minute sleep timer</string>
+    <string name="mini_player_continuous_loop_cd">Continuous loop playback</string>
+    <string name="mini_player_elapsed_cd">Elapsed playback time</string>
+    <string name="mini_player_remaining_cd">Remaining timer duration</string>
 </resources>

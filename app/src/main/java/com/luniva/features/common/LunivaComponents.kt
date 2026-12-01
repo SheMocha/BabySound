@@ -11,18 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.Icon
@@ -189,151 +184,6 @@ fun SoundGridTile(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
-    }
-}
-
-/**
- * Compact Bottom Mini-Player displayed on non-player screens while audio is active.
- *
- * STRICT DESIGN REQUIREMENT:
- * Contains ONLY small sound illustration, current sound name, Play/Pause button,
- * and close/stop button. NEVER displays a progress bar, seek bar, timeline,
- * elapsed time, total duration, or playback position indicator.
- */
-@Composable
-fun LunivaMiniPlayer(
-    sound: SoundItem,
-    isPlaying: Boolean,
-    onOpenPlayer: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onStop: () -> Unit,
-    modifier: Modifier = Modifier,
-    activeTrackCount: Int = 1,
-    activeMixLabel: String? = null
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("mini_player_bar")
-                .clip(RoundedCornerShape(24.dp))
-                .clickable(onClick = onOpenPlayer),
-            shape = RoundedCornerShape(24.dp),
-            color = sound.secondaryColor,
-            border = BorderStroke(1.5.dp, LunivaCreamWhite.copy(alpha = 0.35f)),
-            shadowElevation = 12.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                sound.backgroundColor,
-                                sound.secondaryColor
-                            )
-                        )
-                    )
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Small sound illustration badge
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.22f))
-                        .testTag("mini_player_icon"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    SoundArtworkCanvas(
-                        type = sound.illustrationType,
-                        animate = false,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Current mix or sound name + multi-track count badge ONLY (strictly NO progress bar or timeline)
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = activeMixLabel?.takeIf { it.isNotBlank() } ?: stringResource(id = sound.titleRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = LunivaCreamWhite,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .testTag("mini_player_title")
-                    )
-
-                    if (activeTrackCount > 1) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = LunivaWarmYellow,
-                            modifier = Modifier.testTag("mini_player_mix_count")
-                        ) {
-                            Text(
-                                text = "+${activeTrackCount - 1}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LunivaNightBlueDeep,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Play / Pause button
-                IconButton(
-                    onClick = onTogglePlayPause,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mini_player_play_pause")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(LunivaCreamWhite),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(
-                                id = if (isPlaying) R.string.cd_pause else R.string.cd_play
-                            ),
-                            tint = sound.secondaryColor,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-
-                // Close / Stop button
-                IconButton(
-                    onClick = onStop,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("mini_player_stop")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(id = R.string.cd_stop),
-                        tint = LunivaCreamWhite.copy(alpha = 0.9f),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
             }
         }
     }

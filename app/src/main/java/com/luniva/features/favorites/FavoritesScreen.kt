@@ -120,7 +120,7 @@ fun FavoritesScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = if (hasMiniPlayer) 96.dp else 16.dp),
+                        .padding(bottom = if (hasMiniPlayer) 236.dp else 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
@@ -183,7 +183,7 @@ fun FavoritesScreen(
                         start = 20.dp,
                         end = 20.dp,
                         top = 8.dp,
-                        bottom = if (hasMiniPlayer) 104.dp else 16.dp
+                        bottom = if (hasMiniPlayer) 248.dp else 16.dp
                     ),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)

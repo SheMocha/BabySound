@@ -173,7 +173,7 @@ fun PremiumScreen(
                     start = 20.dp,
                     end = 20.dp,
                     top = 4.dp,
-                    bottom = if (hasMiniPlayer) 108.dp else 28.dp
+                    bottom = if (hasMiniPlayer) 248.dp else 28.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

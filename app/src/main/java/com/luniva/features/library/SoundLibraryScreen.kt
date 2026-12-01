@@ -165,7 +165,7 @@ fun SoundLibraryScreen(
                     start = 20.dp,
                     end = 20.dp,
                     top = 14.dp,
-                    bottom = if (hasMiniPlayer) 104.dp else 16.dp
+                    bottom = if (hasMiniPlayer) 248.dp else 16.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)

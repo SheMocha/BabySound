@@ -387,6 +387,21 @@ class LunivaViewModel(
         audioController.cancelTimer()
     }
 
+    /**
+     * Consistent timer shortcut rule used by the bottom mini-player's 15 / 30 / 60 min controls:
+     * - If the exact same duration is already active, tapping it cancels the timer.
+     * - If no timer is active or a different duration is active, starts/replaces the timer
+     *   with [minutes] for the entire active single-sound or multi-track mix.
+     */
+    fun selectOrToggleTimerShortcut(minutes: Int) {
+        val currentTimer = uiState.value.playback.timerState
+        if (currentTimer.isActive && currentTimer.totalDurationMinutes == minutes) {
+            cancelTimer()
+        } else {
+            startTimer(minutes)
+        }
+    }
+
     fun setTimerFadeOutEnabled(enabled: Boolean) {
         audioController.setFadeOutEnabled(enabled)
         viewModelScope.launch {

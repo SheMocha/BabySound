@@ -17,9 +17,22 @@ data class SleepTimerState(
     val fadeOutEnabled: Boolean = true,
     val isFadingOut: Boolean = false
 ) {
+    val totalDurationMinutes: Int
+        get() = if (totalDurationMs > 0L) (totalDurationMs / 60_000L).toInt() else 0
+
+    val elapsedMs: Long
+        get() = if (isActive && totalDurationMs > 0L) {
+            (totalDurationMs - remainingMs).coerceIn(0L, totalDurationMs)
+        } else 0L
+
     val progress: Float
         get() = if (totalDurationMs > 0L) {
             (remainingMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else 0f
+
+    val elapsedProgress: Float
+        get() = if (isActive && totalDurationMs > 0L) {
+            (elapsedMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
         } else 0f
 
     fun formattedRemaining(): String {

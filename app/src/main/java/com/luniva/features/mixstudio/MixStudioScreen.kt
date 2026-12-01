@@ -253,7 +253,7 @@ fun MixStudioScreen(
                         start = 20.dp,
                         end = 20.dp,
                         top = 6.dp,
-                        bottom = if (hasMiniPlayer) 104.dp else 18.dp
+                        bottom = if (hasMiniPlayer) 248.dp else 18.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -277,7 +277,7 @@ fun MixStudioScreen(
                             .weight(1f)
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp)
-                            .padding(bottom = if (hasMiniPlayer) 96.dp else 18.dp),
+                            .padding(bottom = if (hasMiniPlayer) 236.dp else 18.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         EmptyMyMixesCard(
@@ -294,7 +294,7 @@ fun MixStudioScreen(
                             start = 20.dp,
                             end = 20.dp,
                             top = 6.dp,
-                            bottom = if (hasMiniPlayer) 104.dp else 18.dp
+                            bottom = if (hasMiniPlayer) 248.dp else 18.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {

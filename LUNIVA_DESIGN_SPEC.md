@@ -144,23 +144,45 @@ The centerpiece of Luniva is a **real simultaneous Multi-Sound Mixer** modeled a
 
 ---
 
-## 7. Bottom Mini-Player Design (Strict Requirement)
+## 7. Bottom Mini-Player Design (Redesigned Black Media Card)
 
-Displayed at the bottom of non-player screens (`Home`, `Sound Library`, `Favorites`, `Settings`) whenever an audio session is active.
+Displayed as a large, horizontally spacious **black Android media player card** anchored to the bottom of non-player screens (`Home`, `Mix Studio`, `Sound Library`, `Favorites`, `Settings`, `Premium`) whenever an audio session is active. Remains completely independent from the Android system notification and lock-screen media controls (`MediaSessionService`).
 
-### Included Elements
-- Small rounded badge showing the active sound's color and custom illustration icon
-- Active sound name + compact `+N` badge when multiple sounds are playing simultaneously
-- **Play / Pause** circular button (controls the entire active mix)
-- **Close / Stop** button (`Icons.Rounded.Close`, stops all active tracks and releases players while preserving the saved mix configuration)
+### Visual & Layout Characteristics
+- **Card Surface:** Deep black-charcoal vertical gradient (`#14151B` → `#070709`), large `28.dp` rounded corners, subtle `1.dp` light border, `18.dp` elevation shadow, responsive max width (`560.dp`) with compact-screen adjustments (`< 360.dp`), and `navigationBarsPadding()`.
+- **Visibility & Layout Guards:** Automatically hidden on `SoundPlayerScreen`, while `SleepTimerSheet` is open, or while the IME soft keyboard is visible. All non-player scrollable screens reserve `224.dp–248.dp` bottom clearance whenever the mini-player is active so controls and bottom list items are never obscured.
 
-### Explicitly Excluded Elements
-- **NO progress bar** (`LinearProgressIndicator` / `CircularProgressIndicator`)
-- **NO seek bar** (`Slider`)
-- **NO timeline, elapsed time, total duration, or playback position indicator**
-- **NO advertisements**
+### Top Section
+- **Left (Rounded Square Artwork — `62.dp` / `54.dp` compact):**
+  - Ready Mix active → `PresetArtworkCanvas` on preset gradient.
+  - Saved Custom Mix or ad-hoc multi-sound mix active → composite layered multi-track `SoundArtworkCanvas` artwork on active track colors.
+  - Single sound active → `SoundArtworkCanvas` on sound gradient.
+- **Center (Tappable area opening the full Multi-Sound Mixer):**
+  - App title: `"Luniva"` (crisp white bold).
+  - Active sound or mix title (`MiniPlayerStateMapper.resolveDisplayMode`): Ready Mix title, saved Custom Mix name, localized `"Custom Mix"` / `"Özel Miks"` when multiple ad-hoc tracks play simultaneously (never masquerading as a single sound), or single sound title, plus active track count badge when `> 1`.
+  - Secondary hint: `"Tap to open"` / `"Açmak için dokun"` (muted gray).
+- **Right (Functional Controls Only):**
+  - Circular white **Play / Pause** button controlling the entire active mix.
+  - Subtle gray **Close / Stop** button stopping all active tracks and dismissing the mini-player.
+  - **Cast / Device Output Icon Strictly Omitted:** Because Luniva does not implement Cast / MediaRouter output switching, no decorative or nonfunctional Cast icon is rendered.
 
-Tapping the mini-player body re-opens the full Multi-Sound Mixer immediately without interrupting playback.
+### Middle Section — Stopwatch Timer Shortcuts (`15`, `30`, `60` min)
+- Three custom-drawn outlined stopwatch icon buttons displaying `15`, `30`, and `60` centered inside, meeting `>= 48.dp` touch targets.
+- **Interaction Rule (`LunivaViewModel.selectOrToggleTimerShortcut`):**
+  - Tapping the currently active shortcut duration **cancels** the timer.
+  - Tapping a different shortcut (or when no timer is active) **starts or replaces** the sleep timer for the **entire** active mix (fading and stopping all simultaneous tracks together on expiry).
+- Active shortcut highlights with `LunivaWarmYellow` stroke, text, and soft glow fill.
+
+### Bottom Section — Honest Non-Seeking Playback Progress Bar (`MiniPlayerProgressModel`)
+- **Finite Sleep Timer Active:**
+  - Left: Elapsed timer duration (`MM:SS` / `H:MM:SS`).
+  - Center: Read-only horizontal rail filling `0f..1f` (`SleepTimerState.elapsedProgress`) with crisp white progress dot (strictly non-seeking — no `Slider`).
+  - Right: Live remaining countdown (`-MM:SS` / `-H:MM:SS`).
+- **Continuous Infinite Looping Mode (No Finite Timer Active):**
+  - Left: Real elapsed playback session time driven by `PlaybackSessionClock` inside `LunivaPlaybackService` (accumulates strictly while playing, pauses cleanly on pause, resumes without drift, resets on stop or mix load).
+  - Center: Calm read-only continuous ambient rail indicator (gently gliding while playing, dim static indicator while paused) — **never** fakes a percentage of a nonexistent total duration.
+  - Right: `∞` continuous loop symbol — **never** invents a fake total duration.
+- **Explicitly Excluded:** Zero seeking `Slider`, zero fake Cast button, zero fake total durations, zero advertisements.
 
 ---
 
@@ -344,7 +366,7 @@ Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platfor
   - `com.luniva.audio.mixer` — `MixerModels`, `MixerConfigSerializer`, `MultiTrackAudioMixer` (including atomic `loadMix`), `ExoTrackAudioPlayer`, `AndroidAudioFocusCoordinator`
   - `com.luniva.audio.service` — `LunivaPlaybackService`, `MixerSessionPlayer`, `LunivaPlaybackStateHolder`, `LunivaSessionCommands`
   - `com.luniva.audio.player` — `LunivaAudioController` (`MediaController` bridge dispatching multi-track mixer & mix-load commands)
-  - `com.luniva.audio.timer` — `SleepTimerController`
+  - `com.luniva.audio.timer` — `SleepTimerController`, `PlaybackSessionClock` (monotonic playing-only session clock & `PlaybackTimeFormatter`)
   - `com.luniva.monetization.config` — `MonetizationConfig` (Play product ID placeholders, AdMob test IDs, guardrails)
   - `com.luniva.monetization.entitlement` — `PremiumEntitlementModels`, `EntitlementResolver`, `PremiumEntitlementManager`
   - `com.luniva.monetization.billing` — `PurchaseVerificationBridge`, `OnDevicePlayBillingVerifier`, `LunivaBillingManager`
@@ -357,7 +379,7 @@ Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platfor
   - `com.luniva.features.favorites` — `FavoritesScreen` (illustrated grid + `EmptyFavoritesIllustration` + gated banner)
   - `com.luniva.features.premium` — `PremiumScreen` (`PremiumHeroIllustration`, dynamic Play plans, disclosures, legal dialogs)
   - `com.luniva.features.settings` — `SettingsScreen` (live entitlement status, real Restore Purchases, Ad Privacy options, gated banner)
-  - `com.luniva.features.common` — `LunivaViewModel`, `MixerTrackUiModel`, `LunivaMiniPlayer`, `SoundGridTile`
+  - `com.luniva.features.common` — `LunivaViewModel`, `MixerTrackUiModel`, `MiniPlayerStateMapper`, `LunivaMiniPlayer`, `SoundGridTile`
 
 ---
 
@@ -431,6 +453,9 @@ Selecting any Ready Mix or Custom Mix dispatches `LunivaSessionCommands.ACTION_L
 - **Mix Studio — Custom Mixes & Preset Mix Library (Completed in Code — Device Audio & Restart Verification Required):**
   - Added `MixStudioScreen` with **Ready Mixes** (6 curated localized presets with original illustrations) and **My Mixes** (Room SQLite backed custom mixes).
   - Implemented Create, Save, Edit (**Save Changes** vs **Save as New Mix**), Rename, Duplicate, and Delete (with confirmation) workflows, plus atomic `MultiTrackAudioMixer.loadMix` switching with zero lingering old players.
+- **Bottom Mini-Player Redesign (Completed in Code — Device Visual & Audio Verification Required):**
+  - Redesigned `LunivaMiniPlayer` as a large black Android media card anchored to the bottom of non-player screens with rounded square artwork, `"Luniva"` + active mix/sound title + `"Tap to open"`, functional Play/Pause & Stop controls (omitting any nonfunctional Cast button), `15`/`30`/`60` min outlined stopwatch timer shortcuts with toggle/replace behavior, and an honest non-seeking progress bar (`PlaybackSessionClock` + `∞` for infinite loop; elapsed + progress rail + `-remaining` for finite timer).
+  - Added IME keyboard and `SleepTimerSheet` visibility guards plus generous bottom clearance across all 6 non-player screens while keeping Android notification/lock-screen controls completely independent.
 - **Known Limitations:**
   - Maximum simultaneous tracks is capped at `8` (`MultiTrackAudioMixer.MAX_SIMULTANEOUS_TRACKS`) to stay well within Android `AudioTrack` / hardware mixer resource limits across low-end and mid-range devices.
-  - Cloud build sandbox lacks physical audio hardware and Android Emulator/ADB; all mixer orchestration, preset/custom mix atomic loading, Room entity/repository round-trip CRUD, independent/master volume scaling, focus loss/ducking, timer fade-out/stop, and persistence rules are verified via deterministic JVM unit tests, while live audible multi-track output, physical app cold-restart Room persistence, and lock-screen playback must be verified on a real Android device.
+  - Cloud build sandbox lacks physical audio hardware and Android Emulator/ADB; all mixer orchestration, preset/custom mix atomic loading, Room entity/repository round-trip CRUD, mini-player state mapping, session elapsed clock pause/resume, timer shortcut toggle/replace, independent/master volume scaling, focus loss/ducking, timer fade-out/stop, and persistence rules are verified via deterministic JVM unit tests, while live audible multi-track output, visual layout across screen sizes, physical app cold-restart Room persistence, and lock-screen playback must be verified on a real Android device.

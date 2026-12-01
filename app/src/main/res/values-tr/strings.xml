@@ -262,4 +262,13 @@
     <string name="cd_mix_studio">Miks Stüdyosunu aç</string>
     <string name="cd_mix_more">Diğer miks seçenekleri</string>
     <string name="cd_mix_save">Miksi kaydet</string>
+
+    <!-- Alt Mini Oynatıcı -->
+    <string name="mini_player_tap_to_open">Açmak için dokun</string>
+    <string name="mini_player_custom_mix">Özel Miks</string>
+    <string name="mini_player_timer_shortcut_cd">%1$d dakikalık uyku zamanlayıcısı ayarla</string>
+    <string name="mini_player_timer_active_cd">%1$d dakikalık uyku zamanlayıcısını iptal et</string>
+    <string name="mini_player_continuous_loop_cd">Sürekli döngü oynatma</string>
+    <string name="mini_player_elapsed_cd">Geçen oynatma süresi</string>
+    <string name="mini_player_remaining_cd">Kalan zamanlayıcı süresi</string>
 </resources>

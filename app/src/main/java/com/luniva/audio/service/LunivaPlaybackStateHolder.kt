@@ -22,7 +22,8 @@ data class PlaybackUiState(
     val activeMixName: String? = null,
     val activeMixIsPreset: Boolean = false,
     val activeMixPresetSourceId: String? = null,
-    val isMixModified: Boolean = false
+    val isMixModified: Boolean = false,
+    val sessionElapsedMs: Long = 0L
 ) {
     /** Currently spotlighted track ID (shown in large illustration and Mini-Player primary label). */
     val currentSoundId: String?

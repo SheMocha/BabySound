@@ -24,6 +24,7 @@ import com.luniva.audio.mixer.ExoTrackAudioPlayer
 import com.luniva.audio.mixer.MixerSnapshot
 import com.luniva.audio.mixer.MixerTrackLoadSpec
 import com.luniva.audio.mixer.MultiTrackAudioMixer
+import com.luniva.audio.timer.PlaybackSessionClock
 import com.luniva.audio.timer.SleepTimerController
 import com.luniva.core.utils.LocaleHelper
 import com.luniva.data.mix.MixTrackSerializer
@@ -69,6 +70,8 @@ class LunivaPlaybackService : MediaSessionService() {
     private var isRestoredFromDisk: Boolean = false
     private var isSessionActive: Boolean = false
     private var persistJob: Job? = null
+    private val sessionClock = PlaybackSessionClock()
+    private var elapsedTickerJob: Job? = null
 
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -91,6 +94,8 @@ class LunivaPlaybackService : MediaSessionService() {
             },
             onTimerCompleted = {
                 isSessionActive = false
+                sessionClock.reset(startRunning = false)
+                stopElapsedTicker()
                 mixer.stopAllAndReleasePlayers(clearTracks = false)
             }
         )
@@ -186,6 +191,8 @@ class LunivaPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         unregisterBecomingNoisyReceiver()
         persistJob?.cancel()
+        stopElapsedTicker()
+        sessionClock.reset(startRunning = false)
         sleepTimer.cancel()
         mixer.releaseAll()
         mediaSession?.release()
@@ -224,12 +231,25 @@ class LunivaPlaybackService : MediaSessionService() {
         }
         if (snapshot.tracks.isEmpty()) {
             isSessionActive = false
+            sessionClock.reset(startRunning = false)
+            stopElapsedTicker()
+        } else {
+            sessionClock.onPlayingChanged(snapshot.isPlaying)
+            if (snapshot.isPlaying) {
+                startElapsedTickerIfNeeded()
+            } else {
+                stopElapsedTicker()
+            }
         }
 
+        val currentElapsed = sessionClock.currentElapsedMs()
         LunivaPlaybackStateHolder.update { current ->
             current
                 .withMixerSnapshot(snapshot)
-                .copy(hasActiveSession = isSessionActive && snapshot.tracks.isNotEmpty())
+                .copy(
+                    hasActiveSession = isSessionActive && snapshot.tracks.isNotEmpty(),
+                    sessionElapsedMs = currentElapsed
+                )
         }
 
         if (::sessionPlayer.isInitialized) {
@@ -239,6 +259,23 @@ class LunivaPlaybackService : MediaSessionService() {
         if (isRestoredFromDisk) {
             schedulePersistMixerConfig(snapshot)
         }
+    }
+
+    private fun startElapsedTickerIfNeeded() {
+        if (elapsedTickerJob?.isActive == true) return
+        elapsedTickerJob = serviceScope.launch {
+            while (sessionClock.isRunning) {
+                LunivaPlaybackStateHolder.update { current ->
+                    current.copy(sessionElapsedMs = sessionClock.currentElapsedMs())
+                }
+                delay(1_000L)
+            }
+        }
+    }
+
+    private fun stopElapsedTicker() {
+        elapsedTickerJob?.cancel()
+        elapsedTickerJob = null
     }
 
     private fun schedulePersistMixerConfig(snapshot: MixerSnapshot) {
@@ -256,6 +293,8 @@ class LunivaPlaybackService : MediaSessionService() {
     private fun stopCompleteSession() {
         sleepTimer.cancel()
         isSessionActive = false
+        sessionClock.reset(startRunning = false)
+        stopElapsedTicker()
         mixer.stopAllAndReleasePlayers(clearTracks = false)
     }
 
@@ -447,6 +486,8 @@ class LunivaPlaybackService : MediaSessionService() {
                     }
 
                     isSessionActive = resolvedSpecs.isNotEmpty() && startImmediately
+                    sessionClock.reset(startRunning = false)
+                    stopElapsedTicker()
                     mixer.loadMix(
                         tracks = resolvedSpecs,
                         mixId = mixId,

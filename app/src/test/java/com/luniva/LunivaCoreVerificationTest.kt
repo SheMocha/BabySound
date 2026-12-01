@@ -78,31 +78,52 @@ class LunivaCoreVerificationTest {
     }
 
     @Test
-    fun bottomMiniPlayerContainsZeroProgressBarsOrSeekBars() {
+    fun bottomMiniPlayerDisplaysBlackMediaCardTimerShortcutsAndNonSeekingProgress() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val rainSound = SoundCatalogRepository(context).getById("rain")!!
+        var selectedMinutes: Int? = null
 
         composeTestRule.setContent {
             LunivaTheme {
                 LunivaMiniPlayer(
                     sound = rainSound,
                     isPlaying = true,
+                    sessionElapsedMs = 275_000L, // 04:35
+                    timerState = SleepTimerState(
+                        isActive = true,
+                        totalDurationMs = 1_800_000L, // 30 min
+                        remainingMs = 1_525_000L
+                    ),
                     onOpenPlayer = {},
                     onTogglePlayPause = {},
-                    onStop = {}
+                    onStop = {},
+                    onSelectTimerShortcut = { selectedMinutes = it }
                 )
             }
         }
         composeTestRule.waitForIdle()
 
-        // Required compact elements exist
+        // Top section: rounded square artwork, Luniva header, title, tap hint, Play/Pause, Stop
         composeTestRule.onNodeWithTag("mini_player_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("mini_player_icon").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mini_player_app_title").assertIsDisplayed()
         composeTestRule.onNodeWithTag("mini_player_title").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mini_player_tap_hint").assertIsDisplayed()
         composeTestRule.onNodeWithTag("mini_player_play_pause").assertIsDisplayed()
         composeTestRule.onNodeWithTag("mini_player_stop").assertIsDisplayed()
 
-        // STRICT REQUIREMENT: ZERO progress bars, seek bars, or range indicators in Mini-Player
+        // Middle section: 15 / 30 / 60 stopwatch timer shortcuts
+        composeTestRule.onNodeWithTag("mini_player_timer_15").assertIsDisplayed().performClick()
+        assertEquals(15, selectedMinutes)
+        composeTestRule.onNodeWithTag("mini_player_timer_30").assertIsDisplayed().performClick()
+        assertEquals(30, selectedMinutes)
+        composeTestRule.onNodeWithTag("mini_player_timer_60").assertIsDisplayed().performClick()
+        assertEquals(60, selectedMinutes)
+
+        // Bottom section: non-seeking progress bar + elapsed + remaining time (no interactive Slider)
+        composeTestRule.onNodeWithTag("mini_player_elapsed_time").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mini_player_progress_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mini_player_total_or_remaining_time").assertIsDisplayed()
         composeTestRule
             .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
             .assertCountEquals(0)

@@ -165,7 +165,7 @@ fun SettingsScreen(
                     start = 20.dp,
                     end = 20.dp,
                     top = 6.dp,
-                    bottom = if (hasMiniPlayer) 104.dp else 16.dp
+                    bottom = if (hasMiniPlayer) 248.dp else 16.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
