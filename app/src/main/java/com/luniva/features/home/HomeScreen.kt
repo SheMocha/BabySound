@@ -265,7 +265,11 @@ fun HomeScreen(
                                     .background(activeOrDefaultSound.backgroundColor)
                             )
                             Text(
-                                text = stringResource(id = activeOrDefaultSound.titleRes),
+                                text = if (uiState.activeTrackCount > 1) {
+                                    "${stringResource(id = activeOrDefaultSound.titleRes)} +${uiState.activeTrackCount - 1}"
+                                } else {
+                                    stringResource(id = activeOrDefaultSound.titleRes)
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = LunivaCreamWhite
                             )
@@ -307,8 +311,7 @@ fun HomeScreen(
                             modifier = Modifier.testTag("home_recent_row")
                         ) {
                             items(uiState.recentSounds, key = { it.id }) { sound ->
-                                val isCurrentPlaying = uiState.playback.currentSoundId == sound.id &&
-                                    uiState.playback.isPlaying
+                                val isCurrentPlaying = uiState.playback.isTrackPlaying(sound.id)
                                 RecentSoundPill(
                                     sound = sound,
                                     isPlaying = isCurrentPlaying,

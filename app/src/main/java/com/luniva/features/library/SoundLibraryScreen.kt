@@ -171,10 +171,11 @@ fun SoundLibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(sounds, key = { it.id }) { sound ->
+                    val isInActiveMix = uiState.playback.isTrackEnabled(sound.id) && uiState.playback.hasActiveSession
                     SoundGridTile(
                         sound = sound,
-                        isCurrentSound = uiState.playback.currentSoundId == sound.id && uiState.playback.hasActiveSession,
-                        isPlaying = uiState.playback.isPlaying,
+                        isCurrentSound = isInActiveMix,
+                        isPlaying = uiState.playback.isTrackPlaying(sound.id),
                         isFavorite = uiState.favoriteIds.contains(sound.id),
                         isLocked = sound.isLockedFor(uiState.isPremium),
                         onTileClick = { onSoundSelected(sound) },

@@ -431,4 +431,322 @@ class LunivaUnitVerificationTest {
         assertTrue("Mini-player must not contain AdBanner", !miniPlayerSource.contains("LunivaAdBanner"))
         assertTrue("Mini-player must not contain AdView", !miniPlayerSource.contains("AdView"))
     }
+
+    // ==================== Multi-Sound Audio Mixer Verification (Scenarios A–I) ====================
+
+    private class FakeTrackAudioPlayer(
+        override val soundId: String,
+        override val assetUri: String
+    ) : com.luniva.audio.mixer.TrackAudioPlayer {
+        override var isPlaying: Boolean = false
+            private set
+        override var appliedVolume: Float = 0f
+            private set
+        override var isReleased: Boolean = false
+            private set
+
+        var playCalls: Int = 0
+        var pauseCalls: Int = 0
+        var releaseCalls: Int = 0
+
+        override fun prepareAndPlay(volume: Float) {
+            check(!isReleased) { "Cannot play a released player for $soundId" }
+            appliedVolume = volume.coerceIn(0f, 1f)
+            isPlaying = true
+            playCalls++
+        }
+
+        override fun pause() {
+            isPlaying = false
+            pauseCalls++
+        }
+
+        override fun setVolume(volume: Float) {
+            appliedVolume = volume.coerceIn(0f, 1f)
+        }
+
+        override fun release() {
+            isPlaying = false
+            isReleased = true
+            releaseCalls++
+        }
+    }
+
+    private class FakeAudioFocusCoordinator(
+        private val grantFocus: Boolean = true
+    ) : com.luniva.audio.mixer.AudioFocusCoordinator {
+        var requestCount: Int = 0
+        var abandonCount: Int = 0
+        var lastListener: com.luniva.audio.mixer.AudioFocusEventListener? = null
+
+        override fun requestFocus(listener: com.luniva.audio.mixer.AudioFocusEventListener): Boolean {
+            requestCount++
+            lastListener = listener
+            return grantFocus
+        }
+
+        override fun abandonFocus() {
+            abandonCount++
+        }
+    }
+
+    private fun createTestMixer(): Triple<
+        com.luniva.audio.mixer.MultiTrackAudioMixer,
+        MutableList<FakeTrackAudioPlayer>,
+        FakeAudioFocusCoordinator
+        > {
+        val createdPlayers = mutableListOf<FakeTrackAudioPlayer>()
+        val focus = FakeAudioFocusCoordinator(grantFocus = true)
+        val mixer = com.luniva.audio.mixer.MultiTrackAudioMixer(
+            playerFactory = { id, uri ->
+                FakeTrackAudioPlayer(id, uri).also { createdPlayers.add(it) }
+            },
+            audioFocusCoordinator = focus
+        )
+        return Triple(mixer, createdPlayers, focus)
+    }
+
+    @Test
+    fun mixerTestA_twoSimultaneousSoundsPlayTogetherWithSingleAudioFocus() {
+        val (mixer, _, focus) = createTestMixer()
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.70f)
+        mixer.addOrActivateTrack("washing_machine", "asset:///sounds/washing_machine.wav", initialVolume = 0.35f)
+
+        val snap = mixer.snapshot.value
+        val activePlayers = mixer.activePlayersForTesting()
+
+        assertTrue(snap.isPlaying)
+        assertEquals(2, snap.activeTrackCount)
+        assertEquals(2, activePlayers.size)
+        assertTrue(activePlayers["hair_dryer"]!!.isPlaying)
+        assertTrue(activePlayers["washing_machine"]!!.isPlaying)
+        assertEquals("Audio focus must be requested ONCE centrally", 1, focus.requestCount)
+    }
+
+    @Test
+    fun mixerTestBAndC_fiveSimultaneousSoundsPlayWithIndependentVolumes() {
+        val (mixer, _, focus) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+
+        // Exact 5-sound combination: Hair Dryer 70%, Washing Machine 35%, Shower 45%, Forest 25%, Heartbeat 15%
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.70f)
+        mixer.addOrActivateTrack("washing_machine", "asset:///sounds/washing_machine.wav", initialVolume = 0.35f)
+        mixer.addOrActivateTrack("shower", "asset:///sounds/shower.wav", initialVolume = 0.45f)
+        mixer.addOrActivateTrack("forest", "asset:///sounds/forest.wav", initialVolume = 0.25f)
+        mixer.addOrActivateTrack("heartbeat", "asset:///sounds/heartbeat.wav", initialVolume = 0.15f)
+
+        val snap = mixer.snapshot.value
+        val players = mixer.activePlayersForTesting()
+
+        assertTrue(snap.isPlaying)
+        assertEquals(5, snap.activeTrackCount)
+        assertEquals(5, snap.playingTrackCount)
+        assertEquals(5, players.size)
+        assertEquals(1, focus.requestCount)
+
+        assertEquals(0.70f, players["hair_dryer"]!!.appliedVolume, 0.001f)
+        assertEquals(0.35f, players["washing_machine"]!!.appliedVolume, 0.001f)
+        assertEquals(0.45f, players["shower"]!!.appliedVolume, 0.001f)
+        assertEquals(0.25f, players["forest"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, players["heartbeat"]!!.appliedVolume, 0.001f)
+        players.values.forEach { assertTrue("Player ${it.soundId} must be playing", it.isPlaying) }
+    }
+
+    @Test
+    fun mixerTestD_changingOneTrackVolumeDoesNotAffectOtherFourTracks() {
+        val (mixer, _, _) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.70f)
+        mixer.addOrActivateTrack("washing_machine", "asset:///sounds/washing_machine.wav", initialVolume = 0.35f)
+        mixer.addOrActivateTrack("shower", "asset:///sounds/shower.wav", initialVolume = 0.45f)
+        mixer.addOrActivateTrack("forest", "asset:///sounds/forest.wav", initialVolume = 0.25f)
+        mixer.addOrActivateTrack("heartbeat", "asset:///sounds/heartbeat.wav", initialVolume = 0.15f)
+
+        // Change ONLY Hair Dryer volume
+        mixer.setTrackVolume("hair_dryer", 0.92f)
+
+        val players = mixer.activePlayersForTesting()
+        assertEquals(0.92f, players["hair_dryer"]!!.appliedVolume, 0.001f)
+        assertEquals(0.35f, players["washing_machine"]!!.appliedVolume, 0.001f)
+        assertEquals(0.45f, players["shower"]!!.appliedVolume, 0.001f)
+        assertEquals(0.25f, players["forest"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, players["heartbeat"]!!.appliedVolume, 0.001f)
+    }
+
+    @Test
+    fun mixerTestE_disablingOrRemovingOneTrackLeavesOtherFourPlayingUntouched() {
+        val (mixer, _, _) = createTestMixer()
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.70f)
+        mixer.addOrActivateTrack("washing_machine", "asset:///sounds/washing_machine.wav", initialVolume = 0.35f)
+        mixer.addOrActivateTrack("shower", "asset:///sounds/shower.wav", initialVolume = 0.45f)
+        mixer.addOrActivateTrack("forest", "asset:///sounds/forest.wav", initialVolume = 0.25f)
+        mixer.addOrActivateTrack("heartbeat", "asset:///sounds/heartbeat.wav", initialVolume = 0.15f)
+
+        val washingPlayerBefore = mixer.activePlayersForTesting()["washing_machine"] as FakeTrackAudioPlayer
+        val hairDryerPlayerBefore = mixer.activePlayersForTesting()["hair_dryer"] as FakeTrackAudioPlayer
+
+        // Disable Washing Machine -> ONLY Washing Machine is released; 4 others keep playing
+        mixer.setTrackEnabled("washing_machine", false)
+
+        assertTrue(washingPlayerBefore.isReleased)
+        assertEquals(4, mixer.snapshot.value.activeTrackCount)
+        assertEquals(4, mixer.activePlayersForTesting().size)
+        assertTrue(mixer.snapshot.value.isPlaying)
+        assertTrue(hairDryerPlayerBefore.isPlaying)
+        assertFalse(hairDryerPlayerBefore.isReleased)
+
+        // Remove Shower -> ONLY Shower is released; 3 others keep playing
+        val showerPlayerBefore = mixer.activePlayersForTesting()["shower"] as FakeTrackAudioPlayer
+        mixer.removeTrack("shower")
+
+        assertTrue(showerPlayerBefore.isReleased)
+        assertEquals(3, mixer.snapshot.value.activeTrackCount)
+        assertEquals(3, mixer.activePlayersForTesting().size)
+        assertTrue(mixer.activePlayersForTesting()["hair_dryer"]!!.isPlaying)
+        assertTrue(mixer.activePlayersForTesting()["forest"]!!.isPlaying)
+        assertTrue(mixer.activePlayersForTesting()["heartbeat"]!!.isPlaying)
+    }
+
+    @Test
+    fun mixerTestF_sleepTimerFadeOutScalesAllActiveTracksAndExpiryStopsAllCleanly() {
+        val (mixer, createdPlayers, focus) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.80f)
+        mixer.addOrActivateTrack("washing_machine", "asset:///sounds/washing_machine.wav", initialVolume = 0.40f)
+        mixer.addOrActivateTrack("shower", "asset:///sounds/shower.wav", initialVolume = 0.60f)
+
+        // Gradual fade-out at 50% scales ALL 3 active tracks simultaneously
+        mixer.setFadeMultiplier(0.50f)
+        val players = mixer.activePlayersForTesting()
+        assertEquals(0.40f, players["hair_dryer"]!!.appliedVolume, 0.001f)
+        assertEquals(0.20f, players["washing_machine"]!!.appliedVolume, 0.001f)
+        assertEquals(0.30f, players["shower"]!!.appliedVolume, 0.001f)
+
+        // Timer expiration stops and releases ALL players while keeping saved track volumes
+        mixer.stopAllAndReleasePlayers(clearTracks = false)
+
+        assertFalse(mixer.snapshot.value.isPlaying)
+        assertTrue(mixer.activePlayersForTesting().isEmpty())
+        assertTrue(createdPlayers.all { it.isReleased })
+        assertEquals(1, focus.abandonCount)
+        // Saved tracks & volumes remain intact for next bedtime session
+        assertEquals(3, mixer.snapshot.value.tracks.size)
+        assertEquals(0.80f, mixer.snapshot.value.tracks.first { it.soundId == "hair_dryer" }.volume, 0.001f)
+    }
+
+    @Test
+    fun mixerTestH_selectingTrackAndDuplicateAddNeverStopOrDuplicatePlayers() {
+        val (mixer, createdPlayers, _) = createTestMixer()
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.70f)
+        mixer.addOrActivateTrack("forest", "asset:///sounds/forest.wav", initialVolume = 0.25f)
+        mixer.addOrActivateTrack("heartbeat", "asset:///sounds/heartbeat.wav", initialVolume = 0.15f)
+        assertEquals(3, createdPlayers.size)
+
+        // Selecting another track updates spotlight WITHOUT stopping or recreating players
+        mixer.selectTrack("hair_dryer")
+        assertEquals("hair_dryer", mixer.snapshot.value.selectedSoundId)
+        assertEquals(3, mixer.activePlayersForTesting().size)
+        assertTrue(mixer.activePlayersForTesting().values.all { it.isPlaying })
+
+        // Re-adding an already active track must NOT create a duplicate player
+        mixer.addOrActivateTrack("forest", "asset:///sounds/forest.wav", initialVolume = 0.90f)
+        assertEquals(3, mixer.snapshot.value.tracks.size)
+        assertEquals(3, createdPlayers.size)
+    }
+
+    @Test
+    fun mixerTestI_masterVolumeScalesAllTracksWithoutOverwritingIndividualVolumes() {
+        val (mixer, _, _) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.80f)
+        mixer.addOrActivateTrack("washing_machine", "asset:///sounds/washing_machine.wav", initialVolume = 0.40f)
+
+        // Lower Master Volume to 50%
+        mixer.setMasterVolume(0.50f)
+
+        val players = mixer.activePlayersForTesting()
+        assertEquals(0.40f, players["hair_dryer"]!!.appliedVolume, 0.001f)
+        assertEquals(0.20f, players["washing_machine"]!!.appliedVolume, 0.001f)
+
+        // Individual saved track volumes MUST remain unchanged!
+        val tracks = mixer.snapshot.value.tracks.associateBy { it.soundId }
+        assertEquals(0.80f, tracks["hair_dryer"]!!.volume, 0.001f)
+        assertEquals(0.40f, tracks["washing_machine"]!!.volume, 0.001f)
+    }
+
+    @Test
+    fun mixerAudioFocusDuckingTransientAndPermanentLossApplyToAllActiveTracks() {
+        val (mixer, _, focus) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+
+        mixer.addOrActivateTrack("hair_dryer", "asset:///sounds/hair_dryer.wav", initialVolume = 0.80f)
+        mixer.addOrActivateTrack("rain", "asset:///sounds/rain.wav", initialVolume = 0.60f)
+
+        // Ducking scales all tracks to 0.25x
+        focus.lastListener!!.onFocusLostCanDuck()
+        assertEquals(0.20f, mixer.activePlayersForTesting()["hair_dryer"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, mixer.activePlayersForTesting()["rain"]!!.appliedVolume, 0.001f)
+
+        // Regaining focus restores full track volumes
+        focus.lastListener!!.onFocusGained()
+        assertEquals(0.80f, mixer.activePlayersForTesting()["hair_dryer"]!!.appliedVolume, 0.001f)
+        assertEquals(0.60f, mixer.activePlayersForTesting()["rain"]!!.appliedVolume, 0.001f)
+
+        // Transient focus loss pauses all tracks, focus gain resumes all tracks
+        focus.lastListener!!.onFocusLostTransient()
+        assertFalse(mixer.snapshot.value.isPlaying)
+        assertTrue(mixer.activePlayersForTesting().values.none { it.isPlaying })
+
+        focus.lastListener!!.onFocusGained()
+        assertTrue(mixer.snapshot.value.isPlaying)
+        assertTrue(mixer.activePlayersForTesting().values.all { it.isPlaying })
+
+        // Permanent loss pauses all tracks and does NOT auto-resume on later gain
+        focus.lastListener!!.onFocusLostPermanent()
+        assertFalse(mixer.snapshot.value.isPlaying)
+    }
+
+    @Test
+    fun mixerPersistenceSerializerRoundTripsAndRestoresWithoutAutoPlay() {
+        val original = listOf(
+            com.luniva.audio.mixer.PersistedMixerTrack("hair_dryer", 0.70f, true),
+            com.luniva.audio.mixer.PersistedMixerTrack("washing_machine", 0.35f, true),
+            com.luniva.audio.mixer.PersistedMixerTrack("shower", 0.45f, false),
+            com.luniva.audio.mixer.PersistedMixerTrack("forest", 0.25f, true),
+            com.luniva.audio.mixer.PersistedMixerTrack("heartbeat", 0.15f, true)
+        )
+
+        val serialized = com.luniva.audio.mixer.MixerConfigSerializer.serialize(original)
+        val parsed = com.luniva.audio.mixer.MixerConfigSerializer.parse(serialized)
+        assertEquals(original, parsed)
+
+        // Restore into a fresh mixer -> MUST NOT auto-start audio or allocate players yet
+        val (freshMixer, createdPlayers, focus) = createTestMixer()
+        freshMixer.restoreConfiguration(
+            persistedTracks = parsed.map { Triple(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume) },
+            enabledIds = parsed.filter { it.isEnabled }.map { it.soundId }.toSet(),
+            masterVol = 0.75f,
+            selectedId = "forest"
+        )
+
+        assertFalse("Fresh launch must NOT auto-start audio", freshMixer.snapshot.value.isPlaying)
+        assertEquals(0, createdPlayers.size)
+        assertEquals(0, focus.requestCount)
+        assertEquals(5, freshMixer.snapshot.value.tracks.size)
+        assertEquals(4, freshMixer.snapshot.value.activeTrackCount)
+        assertEquals("forest", freshMixer.snapshot.value.selectedSoundId)
+        assertEquals(0.75f, freshMixer.snapshot.value.masterVolume, 0.001f)
+
+        // Once user taps Play -> ALL 4 enabled tracks start simultaneously!
+        freshMixer.playAll()
+        assertTrue(freshMixer.snapshot.value.isPlaying)
+        assertEquals(4, freshMixer.activePlayersForTesting().size)
+        assertTrue(freshMixer.activePlayersForTesting().values.all { it.isPlaying })
+    }
 }

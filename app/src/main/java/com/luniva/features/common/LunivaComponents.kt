@@ -209,7 +209,8 @@ fun LunivaMiniPlayer(
     onOpenPlayer: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeTrackCount: Int = 1
 ) {
     Box(
         modifier = modifier
@@ -260,17 +261,38 @@ fun LunivaMiniPlayer(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Current sound name ONLY (no elapsed time, duration, or progress indicator)
-                Text(
-                    text = stringResource(id = sound.titleRes),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = LunivaCreamWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("mini_player_title")
-                )
+                // Current sound name + multi-track count badge ONLY (strictly NO progress bar or timeline)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(id = sound.titleRes),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = LunivaCreamWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .testTag("mini_player_title")
+                    )
+
+                    if (activeTrackCount > 1) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = LunivaWarmYellow,
+                            modifier = Modifier.testTag("mini_player_mix_count")
+                        ) {
+                            Text(
+                                text = "+${activeTrackCount - 1}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LunivaNightBlueDeep,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
 
                 // Play / Pause button
                 IconButton(

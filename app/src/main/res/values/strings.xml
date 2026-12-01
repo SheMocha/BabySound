@@ -162,6 +162,24 @@
     <string name="billing_msg_products_unavailable">Selected product is currently unavailable in Google Play.</string>
     <string name="billing_msg_generic_error">Something went wrong with Google Play Billing. Please try again later.</string>
 
+    <!-- Multi-Sound Mixer -->
+    <string name="mixer_mix_title">Sound Mixer</string>
+    <string name="mixer_add_sound">Add Sound</string>
+    <string name="mixer_add_sound_title">Add Sound to Mix</string>
+    <string name="mixer_replace_sound_title">Replace Sound</string>
+    <string name="mixer_active_count">%1$d sounds active</string>
+    <string name="mixer_master_volume">Master Volume</string>
+    <string name="mixer_track_settings_title">Track Settings</string>
+    <string name="mixer_track_enabled">Active in Mix</string>
+    <string name="mixer_track_volume">Track Volume</string>
+    <string name="mixer_track_remove">Remove from Mix</string>
+    <string name="mixer_track_replace">Change Sound</string>
+    <string name="mixer_track_already_in_mix">In Mix</string>
+    <string name="mixer_max_tracks_reached">Up to 8 sounds can play together</string>
+    <string name="mixer_empty_hint">Tap + Add Sound to layer multiple sleep sounds</string>
+    <string name="mixer_active_badge">On</string>
+    <string name="mixer_muted_badge">Off</string>
+
     <!-- Content Descriptions -->
     <string name="cd_back">Go back</string>
     <string name="cd_close">Close</string>
@@ -178,4 +196,8 @@
     <string name="cd_volume_high">Higher volume</string>
     <string name="cd_open_item">Open details</string>
     <string name="cd_premium_locked">Premium sound, tap to unlock</string>
+    <string name="cd_track_settings">Track settings</string>
+    <string name="cd_track_toggle">Enable or disable track</string>
+    <string name="cd_add_sound">Add another sound to the mix</string>
+    <string name="cd_master_volume">Master volume controls</string>
 </resources>

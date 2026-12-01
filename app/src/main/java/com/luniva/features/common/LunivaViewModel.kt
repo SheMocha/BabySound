@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.luniva.LunivaAppContainer
+import com.luniva.audio.mixer.MultiTrackAudioMixer
 import com.luniva.audio.player.LunivaAudioController
 import com.luniva.audio.service.LunivaPlaybackStateHolder
 import com.luniva.audio.service.PlaybackUiState
@@ -29,17 +30,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/**
+ * UI representation of a single track loaded into the multi-sound mixer.
+ */
+data class MixerTrackUiModel(
+    val sound: SoundItem,
+    val volume: Float,
+    val isEnabled: Boolean,
+    val isActuallyPlaying: Boolean
+)
+
 data class LunivaUiState(
     val allSounds: List<SoundItem> = emptyList(),
     val recentSounds: List<SoundItem> = emptyList(),
     val favoriteSounds: List<SoundItem> = emptyList(),
     val favoriteIds: Set<String> = emptySet(),
+    val mixerTracks: List<MixerTrackUiModel> = emptyList(),
     val quickPlaySound: SoundItem? = null,
     val activeSound: SoundItem? = null,
     val playback: PlaybackUiState = PlaybackUiState(),
     val language: AppLanguage = AppLanguage.SYSTEM,
     val defaultTimerMinutes: Int = 30,
-    val defaultVolume: Float = 0.70f,
+    val defaultVolume: Float = MultiTrackAudioMixer.DEFAULT_MASTER_VOLUME,
     val timerFadeOutEnabled: Boolean = true,
     val entitlement: PremiumEntitlementState = PremiumEntitlementState(),
     val billing: BillingUiState = BillingUiState(),
@@ -47,6 +59,15 @@ data class LunivaUiState(
 ) {
     val isPremium: Boolean
         get() = entitlement.isPremium
+
+    val activeTrackCount: Int
+        get() = mixerTracks.count { it.isEnabled }
+
+    val enabledTrackIds: Set<String>
+        get() = mixerTracks.asSequence().filter { it.isEnabled }.map { it.sound.id }.toSet()
+
+    val canAddMoreTracks: Boolean
+        get() = mixerTracks.size < MultiTrackAudioMixer.MAX_SIMULTANEOUS_TRACKS
 }
 
 class LunivaViewModel(
@@ -80,13 +101,42 @@ class LunivaViewModel(
             .filter { it.isPlayableNow }
             .take(LunivaPreferences.MAX_RECENT_SOUNDS)
         val favorites = all.filter { prefs.favoriteSoundIds.contains(it.id) }
+
+        val resolvedMixerTracks = if (playback.mixerTracks.isNotEmpty()) {
+            playback.mixerTracks.mapNotNull { track ->
+                val sound = catalog.getById(track.soundId) ?: return@mapNotNull null
+                MixerTrackUiModel(
+                    sound = sound,
+                    volume = track.volume,
+                    isEnabled = track.isEnabled,
+                    isActuallyPlaying = track.isActuallyPlaying
+                )
+            }
+        } else if (!playback.hasActiveSession && prefs.persistedMixerTracks.isNotEmpty()) {
+            prefs.persistedMixerTracks.mapNotNull { entry ->
+                val sound = catalog.getById(entry.soundId) ?: return@mapNotNull null
+                MixerTrackUiModel(
+                    sound = sound,
+                    volume = entry.volume,
+                    isEnabled = entry.isEnabled,
+                    isActuallyPlaying = false
+                )
+            }
+        } else {
+            emptyList()
+        }
+
         val activeSound = catalog.getById(playback.currentSoundId)
+            ?: catalog.getById(prefs.selectedSoundId)
+            ?: resolvedMixerTracks.firstOrNull { it.isEnabled }?.sound
+            ?: resolvedMixerTracks.firstOrNull()?.sound
 
         LunivaUiState(
             allSounds = all,
             recentSounds = recents,
             favoriteSounds = favorites,
             favoriteIds = prefs.favoriteSoundIds,
+            mixerTracks = resolvedMixerTracks,
             quickPlaySound = quickPlay,
             activeSound = activeSound,
             playback = playback,
@@ -134,53 +184,150 @@ class LunivaViewModel(
     fun getFirstSoundInCategory(category: SoundCategory): SoundItem? =
         catalog.getFirstInCategory(category, hasPremium = uiState.value.isPremium)
 
-    fun playSound(sound: SoundItem) {
+    // ==================== Multi-Sound Mixer Actions ====================
+
+    /**
+     * Adds [sound] to the simultaneous mixer (or activates it if already present)
+     * WITHOUT stopping any other active tracks.
+     */
+    fun addOrActivateSound(
+        sound: SoundItem,
+        selectTrack: Boolean = true,
+        startImmediately: Boolean = true
+    ) {
         if (!sound.isPlayableNow || isSoundLocked(sound)) return
-        audioController.playSound(sound)
+        audioController.addOrActivateTrack(
+            sound = sound,
+            selectTrack = selectTrack,
+            startImmediately = startImmediately
+        )
         viewModelScope.launch {
             preferences.recordSoundPlayed(sound.id)
         }
     }
 
+    fun toggleTrackEnabled(soundId: String) {
+        audioController.toggleTrackEnabled(soundId)
+    }
+
+    fun setTrackEnabled(soundId: String, enabled: Boolean) {
+        audioController.setTrackEnabled(soundId, enabled)
+    }
+
+    fun removeTrack(soundId: String) {
+        audioController.removeTrack(soundId)
+    }
+
+    fun replaceTrack(oldSoundId: String, newSound: SoundItem) {
+        if (!newSound.isPlayableNow || isSoundLocked(newSound)) return
+        audioController.replaceTrack(oldSoundId, newSound)
+        viewModelScope.launch {
+            preferences.recordSoundPlayed(newSound.id)
+        }
+    }
+
+    /**
+     * Changes the spotlighted central illustration without stopping or muting any track.
+     */
+    fun selectTrack(soundId: String) {
+        audioController.selectTrack(soundId)
+    }
+
+    /**
+     * Adjusts ONLY [soundId]'s individual track volume (0..1f).
+     */
+    fun setTrackVolume(soundId: String, volume: Float) {
+        audioController.setTrackVolume(soundId, volume)
+    }
+
+    /**
+     * Adjusts overall Master Volume scaling ALL active tracks together without
+     * overwriting individual track volumes.
+     */
+    fun setMasterVolume(volume: Float) {
+        audioController.setMasterVolume(volume)
+    }
+
+    /**
+     * Starts Home quick play: if a multi-sound mix already exists, resumes ALL enabled
+     * tracks together; otherwise starts the quick-play/default sound.
+     */
     fun startHomeQuickPlay(): SoundItem {
         val state = uiState.value
-        val activeUnlocked = state.activeSound?.takeIf { !it.isLockedFor(state.isPremium) }
-        val quickUnlocked = state.quickPlaySound?.takeIf { !it.isLockedFor(state.isPremium) }
-        val target = activeUnlocked ?: quickUnlocked ?: catalog.getDefaultSound()
-        if (!state.playback.isPlaying || state.activeSound?.id != target.id) {
-            audioController.playSound(target)
+        val existingTracks = state.mixerTracks
+        if (existingTracks.isNotEmpty()) {
+            val spotlight = state.activeSound
+                ?.takeIf { !it.isLockedFor(state.isPremium) }
+                ?: existingTracks.firstOrNull { it.isEnabled && !it.sound.isLockedFor(state.isPremium) }?.sound
+                ?: existingTracks.first().sound
+            if (!state.playback.isPlaying) {
+                audioController.playAll()
+            }
+            return spotlight
         }
-        viewModelScope.launch {
-            preferences.recordSoundPlayed(target.id)
-        }
+
+        val target = state.quickPlaySound
+            ?.takeIf { !it.isLockedFor(state.isPremium) }
+            ?: catalog.getDefaultSound()
+        addOrActivateSound(target, selectTrack = true, startImmediately = true)
         return target
     }
 
-    fun togglePlayPauseFor(sound: SoundItem) {
-        if (!sound.isPlayableNow || isSoundLocked(sound)) return
-        val current = uiState.value.playback
-        if (current.currentSoundId == sound.id && current.hasActiveSession) {
-            audioController.togglePlayPause(sound)
-        } else {
-            playSound(sound)
-        }
+    /**
+     * Main Play / Pause control for the complete multi-sound mix.
+     */
+    fun toggleMixPlayPause(fallbackSound: SoundItem? = null) {
+        val state = uiState.value
+        val fallback = fallbackSound
+            ?.takeIf { !it.isLockedFor(state.isPremium) }
+            ?: state.activeSound?.takeIf { !it.isLockedFor(state.isPremium) }
+            ?: state.quickPlaySound?.takeIf { !it.isLockedFor(state.isPremium) }
+            ?: catalog.getDefaultSound()
+        audioController.togglePlayPause(fallback)
     }
 
-    fun toggleCurrentPlayPause() {
-        val fallback = uiState.value.activeSound ?: uiState.value.quickPlaySound ?: catalog.getDefaultSound()
-        audioController.togglePlayPause(fallback)
+    /**
+     * Cycles the spotlight illustration to the previous track in the active mixer
+     * WITHOUT stopping any playing tracks. If the mixer has only 0-1 tracks,
+     * adds & spotlights the previous unlocked sound in the catalog.
+     */
+    fun selectPreviousTrack(currentSoundId: String): SoundItem {
+        val tracks = uiState.value.mixerTracks
+        if (tracks.size > 1) {
+            val idx = tracks.indexOfFirst { it.sound.id == currentSoundId }
+            val prevTrack = if (idx > 0) tracks[idx - 1] else tracks.last()
+            audioController.selectTrack(prevTrack.sound.id)
+            return prevTrack.sound
+        }
+        val prevCatalog = getPreviousSound(currentSoundId)
+        addOrActivateSound(prevCatalog, selectTrack = true, startImmediately = true)
+        return prevCatalog
+    }
+
+    /**
+     * Cycles the spotlight illustration to the next track in the active mixer
+     * WITHOUT stopping any playing tracks. If the mixer has only 0-1 tracks,
+     * adds & spotlights the next unlocked sound in the catalog.
+     */
+    fun selectNextTrack(currentSoundId: String): SoundItem {
+        val tracks = uiState.value.mixerTracks
+        if (tracks.size > 1) {
+            val idx = tracks.indexOfFirst { it.sound.id == currentSoundId }
+            val nextTrack = if (idx >= 0 && idx < tracks.lastIndex) tracks[idx + 1] else tracks.first()
+            audioController.selectTrack(nextTrack.sound.id)
+            return nextTrack.sound
+        }
+        val nextCatalog = getNextSound(currentSoundId)
+        addOrActivateSound(nextCatalog, selectTrack = true, startImmediately = true)
+        return nextCatalog
     }
 
     fun stopPlayback() {
         audioController.stop()
     }
 
-    fun setLiveVolume(volume: Float) {
-        audioController.setVolume(volume)
-    }
-
     fun setDefaultVolume(volume: Float) {
-        audioController.setVolume(volume)
+        audioController.setMasterVolume(volume)
         viewModelScope.launch {
             preferences.setDefaultVolume(volume)
         }

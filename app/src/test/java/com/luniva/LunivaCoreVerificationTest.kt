@@ -143,10 +143,11 @@ class LunivaCoreVerificationTest {
     }
 
     @Test
-    fun mainSoundPlayerDisplaysTimerVolumeCategoriesAndPrevPlayNextControls() {
+    fun mainSoundPlayerDisplaysMixerTrackSlidersTimerVolumeAndPrevPlayNextControls() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val catalog = SoundCatalogRepository(context)
         val hairDryer = catalog.getById("hair_dryer")!!
+        val washingMachine = catalog.getById("washing_machine")!!
         var nextClicked = false
         var prevClicked = false
 
@@ -157,27 +158,49 @@ class LunivaCoreVerificationTest {
                     uiState = LunivaUiState(
                         allSounds = catalog.allSounds,
                         activeSound = hairDryer,
+                        mixerTracks = listOf(
+                            com.luniva.features.common.MixerTrackUiModel(
+                                sound = hairDryer,
+                                volume = 0.70f,
+                                isEnabled = true,
+                                isActuallyPlaying = true
+                            ),
+                            com.luniva.features.common.MixerTrackUiModel(
+                                sound = washingMachine,
+                                volume = 0.35f,
+                                isEnabled = true,
+                                isActuallyPlaying = true
+                            )
+                        ),
                         playback = PlaybackUiState(
-                            currentSoundId = hairDryer.id,
+                            selectedSoundId = hairDryer.id,
                             isPlaying = true,
                             hasActiveSession = true,
-                            userVolume = 0.65f
+                            masterVolume = 0.80f
                         )
                     ),
                     onBack = {},
                     onOpenTimer = {},
-                    onSelectCategory = {},
                     onPreviousSound = { prevClicked = true },
                     onNextSound = { nextClicked = true },
                     onTogglePlayPause = {},
-                    onVolumeChange = {},
-                    onToggleFavorite = {}
+                    onMasterVolumeChange = {},
+                    onToggleFavorite = {},
+                    onSelectTrack = {},
+                    onToggleTrackEnabled = {},
+                    onTrackVolumeChange = { _, _ -> },
+                    onRemoveTrack = {},
+                    onAddSoundToMix = {},
+                    onReplaceTrack = { _, _ -> }
                 )
             }
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("player_timer_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mixer_tracks_row").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mixer_track_slider_hair_dryer").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mixer_track_slider_washing_machine").assertIsDisplayed()
         composeTestRule.onNodeWithTag("player_illustration_hair_dryer").assertIsDisplayed()
         composeTestRule.onNodeWithTag("player_sound_title").assertIsDisplayed()
         composeTestRule.onNodeWithTag("player_previous_button").assertIsDisplayed().performClick()

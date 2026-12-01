@@ -2,15 +2,12 @@ package com.luniva.audio.player
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.luniva.audio.mixer.MultiTrackAudioMixer
 import com.luniva.audio.service.LunivaPlaybackService
 import com.luniva.audio.service.LunivaPlaybackStateHolder
 import com.luniva.audio.service.LunivaSessionCommands
@@ -18,14 +15,15 @@ import com.luniva.data.models.SoundItem
 import com.luniva.data.repositories.SoundCatalogRepository
 
 /**
- * Application-scoped MediaController bridge to LunivaPlaybackService.
- * Populates ExoPlayer with the full local catalog playlist while maintaining
- * REPEAT_MODE_ONE so the selected sound loops continuously, yet lock-screen and
- * notification Previous/Next controls switch sounds seamlessly.
+ * Application-scoped MediaController bridge to [LunivaPlaybackService]'s [MultiTrackAudioMixer].
+ *
+ * Every mixer mutation (add/activate track, enable/disable track, remove track, replace track,
+ * adjust per-track volume, adjust master volume, play/pause/stop full mix, sleep timer) is routed
+ * through Media3 SessionCommands so playback always lives in the background foreground-capable service.
  */
 class LunivaAudioController(
     private val appContext: Context,
-    private val catalogRepository: SoundCatalogRepository
+    @Suppress("unused") private val catalogRepository: SoundCatalogRepository
 ) {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -72,88 +70,134 @@ class LunivaAudioController(
         ensureConnected { /* Establish MediaSession connection early */ }
     }
 
-    private fun buildMediaItems(sounds: List<SoundItem>): List<MediaItem> {
-        val localizedContext = com.luniva.core.utils.LocaleHelper.createLocalizedContext(
-            appContext,
-            com.luniva.core.utils.LocaleHelper.getSavedLanguageSync(appContext)
-        )
-        return sounds.map { item ->
-            MediaItem.Builder()
-                .setMediaId(item.id)
-                .setUri(Uri.parse(item.assetUriString))
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(localizedContext.getString(item.titleRes))
-                        .setArtist(localizedContext.getString(com.example.R.string.app_name))
-                        .setSubtitle(localizedContext.getString(item.category.labelRes))
-                        .build()
-                )
-                .build()
+    /**
+     * Adds [sound] to the multi-sound mixer (or activates it if already present)
+     * WITHOUT stopping any other active tracks.
+     */
+    fun addOrActivateTrack(
+        sound: SoundItem,
+        initialVolume: Float = MultiTrackAudioMixer.DEFAULT_TRACK_VOLUME,
+        selectTrack: Boolean = true,
+        startImmediately: Boolean = true
+    ) {
+        if (!sound.isPlayableNow) return
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_SOUND_ID, sound.id)
+            putString(LunivaSessionCommands.EXTRA_ASSET_URI, sound.assetUriString)
+            putFloat(LunivaSessionCommands.EXTRA_VOLUME, initialVolume.coerceIn(0f, 1f))
+            putBoolean(LunivaSessionCommands.EXTRA_SELECT_TRACK, selectTrack)
+            putBoolean(LunivaSessionCommands.EXTRA_START_IMMEDIATELY, startImmediately)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_ADD_OR_ACTIVATE_TRACK, args)
         }
     }
 
-    fun playSound(sound: SoundItem) {
-        if (!sound.isPlayableNow) return
-        val playableCatalog = catalogRepository.allSounds.filter { it.isPlayableNow }
-        val targetIndex = playableCatalog.indexOfFirst { it.id == sound.id }.coerceAtLeast(0)
-        val mediaItems = buildMediaItems(playableCatalog)
-
+    fun toggleTrackEnabled(soundId: String) {
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_SOUND_ID, soundId)
+        }
         ensureConnected { controller ->
-            val currentId = controller.currentMediaItem?.mediaId
-            if (currentId == sound.id && controller.playbackState != Player.STATE_IDLE) {
-                if (!controller.isPlaying) {
-                    controller.play()
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_TOGGLE_TRACK_ENABLED, args)
+        }
+    }
+
+    fun setTrackEnabled(soundId: String, enabled: Boolean) {
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_SOUND_ID, soundId)
+            putBoolean(LunivaSessionCommands.EXTRA_ENABLED, enabled)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_SET_TRACK_ENABLED, args)
+        }
+    }
+
+    fun removeTrack(soundId: String) {
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_SOUND_ID, soundId)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_REMOVE_TRACK, args)
+        }
+    }
+
+    fun replaceTrack(oldSoundId: String, newSound: SoundItem) {
+        if (!newSound.isPlayableNow) return
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_SOUND_ID, oldSoundId)
+            putString(LunivaSessionCommands.EXTRA_NEW_SOUND_ID, newSound.id)
+            putString(LunivaSessionCommands.EXTRA_ASSET_URI, newSound.assetUriString)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_REPLACE_TRACK, args)
+        }
+    }
+
+    fun selectTrack(soundId: String) {
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_SOUND_ID, soundId)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_SELECT_TRACK, args)
+        }
+    }
+
+    fun setTrackVolume(soundId: String, volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        // Optimistic UI update so sliders feel 60fps responsive while dragging
+        LunivaPlaybackStateHolder.update { state ->
+            state.copy(
+                mixerTracks = state.mixerTracks.map { track ->
+                    if (track.soundId == soundId) track.copy(volume = clamped) else track
                 }
-            } else if (controller.mediaItemCount == mediaItems.size && controller.playbackState != Player.STATE_IDLE) {
-                controller.seekToDefaultPosition(targetIndex)
-                controller.repeatMode = Player.REPEAT_MODE_ONE
-                controller.prepare()
-                controller.play()
-            } else {
-                controller.setMediaItems(mediaItems, targetIndex, 0L)
-                controller.repeatMode = Player.REPEAT_MODE_ONE
-                controller.prepare()
-                controller.play()
-            }
+            )
+        }
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_SOUND_ID, soundId)
+            putFloat(LunivaSessionCommands.EXTRA_VOLUME, clamped)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_SET_TRACK_VOLUME, args)
+        }
+    }
+
+    fun setMasterVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        LunivaPlaybackStateHolder.update { it.copy(masterVolume = clamped) }
+        val args = Bundle().apply {
+            putFloat(LunivaSessionCommands.EXTRA_VOLUME, clamped)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_SET_MASTER_VOLUME, args)
+        }
+    }
+
+    fun playAll() {
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_PLAY_ALL, Bundle.EMPTY)
+        }
+    }
+
+    fun pauseAll() {
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_PAUSE_ALL, Bundle.EMPTY)
         }
     }
 
     fun togglePlayPause(fallbackSound: SoundItem? = null) {
         val currentState = LunivaPlaybackStateHolder.state.value
-        if (!currentState.hasActiveSession && fallbackSound != null && fallbackSound.isPlayableNow) {
-            playSound(fallbackSound)
-            return
+        if (currentState.isPlaying) {
+            pauseAll()
+        } else if (currentState.mixerTracks.isNotEmpty()) {
+            playAll()
+        } else if (fallbackSound != null && fallbackSound.isPlayableNow) {
+            addOrActivateTrack(fallbackSound, selectTrack = true, startImmediately = true)
         }
-
-        ensureConnected { controller ->
-            if (controller.isPlaying) {
-                controller.pause()
-            } else if (controller.mediaItemCount > 0) {
-                controller.play()
-            } else if (fallbackSound != null && fallbackSound.isPlayableNow) {
-                playSound(fallbackSound)
-            }
-        }
-    }
-
-    fun pause() {
-        ensureConnected { it.pause() }
     }
 
     fun stop() {
         ensureConnected { controller ->
             controller.sendCustomCommand(LunivaSessionCommands.CMD_STOP_SESSION, Bundle.EMPTY)
-        }
-    }
-
-    fun setVolume(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
-        LunivaPlaybackStateHolder.update { it.copy(userVolume = clamped) }
-        val args = Bundle().apply {
-            putFloat(LunivaSessionCommands.EXTRA_VOLUME, clamped)
-        }
-        ensureConnected { controller ->
-            controller.sendCustomCommand(LunivaSessionCommands.CMD_SET_VOLUME, args)
         }
     }
 

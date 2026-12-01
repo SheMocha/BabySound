@@ -10,6 +10,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.luniva.audio.mixer.MixerConfigSerializer
+import com.luniva.audio.mixer.MultiTrackAudioMixer
+import com.luniva.audio.mixer.PersistedMixerTrack
 import com.luniva.core.utils.AppLanguage
 import com.luniva.core.utils.LocaleHelper
 import kotlinx.coroutines.flow.Flow
@@ -23,9 +26,11 @@ data class UserPreferencesData(
     val lastPlayedSoundId: String? = null,
     val recentSoundIds: List<String> = emptyList(),
     val favoriteSoundIds: Set<String> = emptySet(),
+    val persistedMixerTracks: List<PersistedMixerTrack> = emptyList(),
+    val selectedSoundId: String? = null,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val defaultTimerMinutes: Int = 30,
-    val defaultVolume: Float = 0.70f,
+    val defaultVolume: Float = MultiTrackAudioMixer.DEFAULT_MASTER_VOLUME,
     val timerFadeOutEnabled: Boolean = true
 )
 
@@ -55,6 +60,8 @@ class LunivaPreferences(private val context: Context) {
         val LAST_PLAYED_SOUND_ID = stringPreferencesKey("last_played_sound_id")
         val RECENT_SOUND_IDS = stringPreferencesKey("recent_sound_ids")
         val FAVORITE_SOUND_IDS = stringSetPreferencesKey("favorite_sound_ids")
+        val MIXER_TRACKS_CONFIG = stringPreferencesKey("mixer_tracks_config")
+        val SELECTED_SOUND_ID = stringPreferencesKey("selected_sound_id")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val DEFAULT_TIMER_MINUTES = intPreferencesKey("default_timer_minutes")
         val DEFAULT_VOLUME = floatPreferencesKey("default_volume")
@@ -70,13 +77,20 @@ class LunivaPreferences(private val context: Context) {
             .distinct()
             .take(MAX_RECENT_SOUNDS)
 
+        val persistedTracks = MixerConfigSerializer.parse(
+            prefs[Keys.MIXER_TRACKS_CONFIG].orEmpty()
+        )
+
         UserPreferencesData(
             lastPlayedSoundId = prefs[Keys.LAST_PLAYED_SOUND_ID],
             recentSoundIds = recentList,
             favoriteSoundIds = prefs[Keys.FAVORITE_SOUND_IDS].orEmpty(),
+            persistedMixerTracks = persistedTracks,
+            selectedSoundId = prefs[Keys.SELECTED_SOUND_ID],
             language = AppLanguage.fromCode(prefs[Keys.LANGUAGE_CODE]),
             defaultTimerMinutes = (prefs[Keys.DEFAULT_TIMER_MINUTES] ?: 30).coerceIn(0, 480),
-            defaultVolume = (prefs[Keys.DEFAULT_VOLUME] ?: 0.70f).coerceIn(0.05f, 1.0f),
+            defaultVolume = (prefs[Keys.DEFAULT_VOLUME] ?: MultiTrackAudioMixer.DEFAULT_MASTER_VOLUME)
+                .coerceIn(0.05f, 1.0f),
             timerFadeOutEnabled = prefs[Keys.TIMER_FADE_OUT] ?: true
         )
     }
@@ -91,6 +105,22 @@ class LunivaPreferences(private val context: Context) {
                 .filter { it.isNotEmpty() }
             val updated = buildUpdatedRecentHistory(current, soundId, MAX_RECENT_SOUNDS)
             prefs[Keys.RECENT_SOUND_IDS] = updated.joinToString(",")
+        }
+    }
+
+    suspend fun saveMixerConfiguration(
+        tracks: List<PersistedMixerTrack>,
+        selectedSoundId: String?,
+        masterVolume: Float
+    ) {
+        context.lunivaDataStore.edit { prefs ->
+            prefs[Keys.MIXER_TRACKS_CONFIG] = MixerConfigSerializer.serialize(tracks)
+            if (selectedSoundId != null) {
+                prefs[Keys.SELECTED_SOUND_ID] = selectedSoundId
+            } else {
+                prefs.remove(Keys.SELECTED_SOUND_ID)
+            }
+            prefs[Keys.DEFAULT_VOLUME] = masterVolume.coerceIn(0f, 1f)
         }
     }
 

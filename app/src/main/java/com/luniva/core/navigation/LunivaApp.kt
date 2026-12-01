@@ -78,7 +78,11 @@ fun LunivaApp(viewModel: LunivaViewModel) {
         }
     }
 
-    fun openAndPlaySound(soundId: String, replacePlayerEntry: Boolean = false) {
+    /**
+     * Adds [soundId] to the simultaneous multi-sound mixer WITHOUT stopping any active tracks,
+     * then opens the Mixer / Player screen.
+     */
+    fun addAndOpenMixerSound(soundId: String) {
         val sound = viewModel.getSoundById(soundId) ?: viewModel.getDefaultSound()
         // Locked Premium sound -> open PremiumScreen WITHOUT interrupting active playback
         if (viewModel.isSoundLocked(sound)) {
@@ -86,11 +90,8 @@ fun LunivaApp(viewModel: LunivaViewModel) {
             return
         }
         ensureNotificationPermissionOnce()
-        viewModel.playSound(sound)
+        viewModel.addOrActivateSound(sound, selectTrack = true, startImmediately = true)
         navController.navigate(LunivaRoutes.playerRoute(sound.id)) {
-            if (replacePlayerEntry && currentRoute != null) {
-                popUpTo(currentRoute) { inclusive = true }
-            }
             launchSingleTop = true
         }
     }
@@ -125,7 +126,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                             launchSingleTop = true
                         }
                     },
-                    onRecentSoundSelected = { sound -> openAndPlaySound(sound.id) },
+                    onRecentSoundSelected = { sound -> addAndOpenMixerSound(sound.id) },
                     onOpenSounds = {
                         navController.navigate(LunivaRoutes.libraryRoute()) {
                             launchSingleTop = true
@@ -162,7 +163,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                     initialCategoryId = categoryArg,
                     hasMiniPlayer = showMiniPlayer,
                     onBack = { popWithSafeBoundaryCheck() },
-                    onSoundSelected = { sound -> openAndPlaySound(sound.id) },
+                    onSoundSelected = { sound -> addAndOpenMixerSound(sound.id) },
                     onFavoriteToggle = { viewModel.toggleFavorite(it) }
                 )
             }
@@ -172,7 +173,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                     uiState = uiState,
                     hasMiniPlayer = showMiniPlayer,
                     onBack = { popWithSafeBoundaryCheck() },
-                    onSoundSelected = { sound -> openAndPlaySound(sound.id) },
+                    onSoundSelected = { sound -> addAndOpenMixerSound(sound.id) },
                     onFavoriteToggle = { viewModel.toggleFavorite(it) },
                     onExploreSounds = {
                         navController.navigate(LunivaRoutes.libraryRoute()) {
@@ -222,34 +223,55 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                     navArgument("soundId") { type = NavType.StringType }
                 )
             ) { entry ->
-                val soundId = entry.arguments?.getString("soundId")
-                val sound = viewModel.getSoundById(soundId) ?: viewModel.getDefaultSound()
+                val routeSoundId = entry.arguments?.getString("soundId")
+                val spotlightSound = uiState.activeSound
+                    ?: viewModel.getSoundById(routeSoundId)
+                    ?: viewModel.getDefaultSound()
 
                 SoundPlayerScreen(
-                    sound = sound,
+                    sound = spotlightSound,
                     uiState = uiState,
                     onBack = { navController.popBackStack() },
                     onOpenTimer = { showTimerSheet = true },
-                    onSelectCategory = { category ->
-                        val target = viewModel.getFirstSoundInCategory(category)
-                        if (target != null && target.id != sound.id) {
-                            openAndPlaySound(target.id, replacePlayerEntry = true)
-                        }
-                    },
                     onPreviousSound = {
-                        val prev = viewModel.getPreviousSound(sound.id)
-                        openAndPlaySound(prev.id, replacePlayerEntry = true)
+                        ensureNotificationPermissionOnce()
+                        viewModel.selectPreviousTrack(spotlightSound.id)
                     },
                     onNextSound = {
-                        val next = viewModel.getNextSound(sound.id)
-                        openAndPlaySound(next.id, replacePlayerEntry = true)
+                        ensureNotificationPermissionOnce()
+                        viewModel.selectNextTrack(spotlightSound.id)
                     },
                     onTogglePlayPause = {
                         ensureNotificationPermissionOnce()
-                        viewModel.togglePlayPauseFor(sound)
+                        viewModel.toggleMixPlayPause(spotlightSound)
                     },
-                    onVolumeChange = { viewModel.setLiveVolume(it) },
-                    onToggleFavorite = { viewModel.toggleFavorite(sound.id) }
+                    onMasterVolumeChange = { viewModel.setMasterVolume(it) },
+                    onToggleFavorite = { viewModel.toggleFavorite(spotlightSound.id) },
+                    onSelectTrack = { soundId -> viewModel.selectTrack(soundId) },
+                    onToggleTrackEnabled = { soundId ->
+                        ensureNotificationPermissionOnce()
+                        viewModel.toggleTrackEnabled(soundId)
+                    },
+                    onTrackVolumeChange = { soundId, volume ->
+                        viewModel.setTrackVolume(soundId, volume)
+                    },
+                    onRemoveTrack = { soundId -> viewModel.removeTrack(soundId) },
+                    onAddSoundToMix = { sound ->
+                        if (viewModel.isSoundLocked(sound)) {
+                            openPremiumScreen()
+                        } else {
+                            ensureNotificationPermissionOnce()
+                            viewModel.addOrActivateSound(sound, selectTrack = true, startImmediately = true)
+                        }
+                    },
+                    onReplaceTrack = { oldSoundId, newSound ->
+                        if (viewModel.isSoundLocked(newSound)) {
+                            openPremiumScreen()
+                        } else {
+                            ensureNotificationPermissionOnce()
+                            viewModel.replaceTrack(oldSoundId, newSound)
+                        }
+                    }
                 )
             }
         }
@@ -264,6 +286,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
             if (activeSound != null) {
                 LunivaMiniPlayer(
                     sound = activeSound,
+                    activeTrackCount = uiState.activeTrackCount,
                     isPlaying = uiState.playback.isPlaying,
                     onOpenPlayer = {
                         navController.navigate(LunivaRoutes.playerRoute(activeSound.id)) {
@@ -272,7 +295,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                     },
                     onTogglePlayPause = {
                         ensureNotificationPermissionOnce()
-                        viewModel.toggleCurrentPlayPause()
+                        viewModel.toggleMixPlayPause(activeSound)
                     },
                     onStop = { viewModel.stopPlayback() }
                 )

@@ -162,6 +162,24 @@
     <string name="billing_msg_products_unavailable">Seçilen ürün şu anda Google Play\'de kullanılamıyor.</string>
     <string name="billing_msg_generic_error">Google Play Faturalandırma sırasında bir sorun oluştu. Lütfen daha sonra tekrar deneyin.</string>
 
+    <!-- Çoklu Ses Mikseri -->
+    <string name="mixer_mix_title">Ses Mikseri</string>
+    <string name="mixer_add_sound">Ses Ekle</string>
+    <string name="mixer_add_sound_title">Karışıma Ses Ekle</string>
+    <string name="mixer_replace_sound_title">Sesi Değiştir</string>
+    <string name="mixer_active_count">%1$d ses aktif</string>
+    <string name="mixer_master_volume">Ana Ses</string>
+    <string name="mixer_track_settings_title">Kanal Ayarları</string>
+    <string name="mixer_track_enabled">Karışımda Aktif</string>
+    <string name="mixer_track_volume">Kanal Sesi</string>
+    <string name="mixer_track_remove">Karışımdan Çıkar</string>
+    <string name="mixer_track_replace">Sesi Değiştir</string>
+    <string name="mixer_track_already_in_mix">Karışımda</string>
+    <string name="mixer_max_tracks_reached">Aynı anda en fazla 8 ses çalınabilir</string>
+    <string name="mixer_empty_hint">Birden fazla uyku sesini katmanlamak için + Ses Ekle\'ye dokunun</string>
+    <string name="mixer_active_badge">Açık</string>
+    <string name="mixer_muted_badge">Kapalı</string>
+
     <!-- Content Descriptions -->
     <string name="cd_back">Geri dön</string>
     <string name="cd_close">Kapat</string>
@@ -178,4 +196,8 @@
     <string name="cd_volume_high">Sesi artır</string>
     <string name="cd_open_item">Detayları aç</string>
     <string name="cd_premium_locked">Premium ses, kilidi açmak için dokun</string>
+    <string name="cd_track_settings">Kanal ayarları</string>
+    <string name="cd_track_toggle">Kanalı aç veya kapat</string>
+    <string name="cd_add_sound">Karışıma yeni ses ekle</string>
+    <string name="cd_master_volume">Ana ses kontrolleri</string>
 </resources>

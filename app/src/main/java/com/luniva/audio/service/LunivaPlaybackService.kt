@@ -1,85 +1,122 @@
 package com.luniva.audio.service
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Bundle
+import android.os.Looper
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
+import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.example.MainActivity
+import com.example.R
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.luniva.audio.mixer.AndroidAudioFocusCoordinator
+import com.luniva.audio.mixer.ExoTrackAudioPlayer
+import com.luniva.audio.mixer.MixerSnapshot
+import com.luniva.audio.mixer.MultiTrackAudioMixer
 import com.luniva.audio.timer.SleepTimerController
+import com.luniva.core.utils.LocaleHelper
 import com.luniva.data.preferences.LunivaPreferences
+import com.luniva.data.repositories.SoundCatalogRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Dedicated AndroidX Media3 MediaSessionService managing background audio playback,
- * lock screen & notification media controls, audio focus, headphone disconnection,
- * seamless looping, and background sleep timer execution.
+ * Dedicated AndroidX Media3 [MediaSessionService] hosting Luniva's real simultaneous
+ * [MultiTrackAudioMixer].
+ *
+ * Guarantees:
+ * - Up to 8 independent looping [ExoTrackAudioPlayer] instances play simultaneously.
+ * - Centralized [AndroidAudioFocusCoordinator] prevents track players from stealing focus
+ *   from one another while properly handling calls, ducking, and permanent focus loss.
+ * - [AudioManager.ACTION_AUDIO_BECOMING_NOISY] pauses all active tracks cleanly when
+ *   headphones/Bluetooth disconnect.
+ * - Foreground service & lock-screen notification controls manage the complete mix via
+ *   [MixerSessionPlayer].
+ * - [SleepTimerController] fades out ALL active tracks together and releases all players
+ *   upon expiry.
  */
 class LunivaPlaybackService : MediaSessionService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private var exoPlayer: ExoPlayer? = null
-    private var mediaSession: MediaSession? = null
     private lateinit var preferences: LunivaPreferences
+    private lateinit var catalogRepository: SoundCatalogRepository
     private lateinit var sleepTimer: SleepTimerController
+    private lateinit var mixer: MultiTrackAudioMixer
+    private lateinit var sessionPlayer: MixerSessionPlayer
 
-    private var userVolume: Float = 0.70f
-    private var fadeMultiplier: Float = 1.0f
+    private var mediaSession: MediaSession? = null
+    private var noisyReceiverRegistered: Boolean = false
+    private var isRestoredFromDisk: Boolean = false
+    private var isSessionActive: Boolean = false
+    private var persistJob: Job? = null
+
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                mixer.pauseAll()
+            }
+        }
+    }
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         preferences = LunivaPreferences(applicationContext)
+        catalogRepository = SoundCatalogRepository(applicationContext)
 
         sleepTimer = SleepTimerController(
             scope = serviceScope,
             onFadeMultiplierChanged = { multiplier ->
-                fadeMultiplier = multiplier.coerceIn(0f, 1f)
-                applyEffectiveVolume()
+                mixer.setFadeMultiplier(multiplier)
             },
             onTimerCompleted = {
-                exoPlayer?.pause()
-                LunivaPlaybackStateHolder.update { state ->
-                    state.copy(isPlaying = false)
-                }
+                isSessionActive = false
+                mixer.stopAllAndReleasePlayers(clearTracks = false)
             }
         )
 
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .build()
-
-        val player = ExoPlayer.Builder(this)
-            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
-            .build()
-            .apply {
-                repeatMode = Player.REPEAT_MODE_ONE
-                volume = userVolume
+        val focusCoordinator = AndroidAudioFocusCoordinator(this)
+        mixer = MultiTrackAudioMixer(
+            playerFactory = { soundId, assetUri ->
+                ExoTrackAudioPlayer(
+                    context = applicationContext,
+                    looper = Looper.getMainLooper(),
+                    soundId = soundId,
+                    assetUri = assetUri
+                )
+            },
+            audioFocusCoordinator = focusCoordinator,
+            onStateChanged = { snapshot ->
+                onMixerSnapshotChanged(snapshot)
             }
+        )
 
-        player.addListener(playerListener)
-        exoPlayer = player
+        sessionPlayer = MixerSessionPlayer(
+            looper = Looper.getMainLooper(),
+            mixer = mixer,
+            resolveTitle = { snap -> resolveNotificationTitle(snap) },
+            resolveSubtitle = { snap -> resolveNotificationSubtitle(snap) },
+            onStopSessionRequested = {
+                stopCompleteSession()
+            }
+        )
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -91,19 +128,35 @@ class LunivaPlaybackService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        mediaSession = MediaSession.Builder(this, player)
+        mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(sessionPendingIntent)
             .setCallback(sessionCallback)
             .build()
 
+        registerBecomingNoisyReceiver()
+
+        // Restore persisted mixer tracks, individual volumes & master volume WITHOUT auto-playing
         serviceScope.launch {
             val savedPrefs = preferences.preferencesFlow.first()
-            userVolume = savedPrefs.defaultVolume
-            applyEffectiveVolume()
             sleepTimer.setFadeOutEnabled(savedPrefs.timerFadeOutEnabled)
-            LunivaPlaybackStateHolder.update {
-                it.copy(userVolume = userVolume)
+
+            val resolvedTracks = savedPrefs.persistedMixerTracks.mapNotNull { entry ->
+                val sound = catalogRepository.getById(entry.soundId) ?: return@mapNotNull null
+                Triple(sound.id, sound.assetUriString, entry.volume)
             }
+            val enabledIds = savedPrefs.persistedMixerTracks
+                .filter { it.isEnabled }
+                .map { it.soundId }
+                .toSet()
+
+            mixer.restoreConfiguration(
+                persistedTracks = resolvedTracks,
+                enabledIds = enabledIds,
+                masterVol = savedPrefs.defaultVolume,
+                selectedId = savedPrefs.selectedSoundId
+            )
+            isRestoredFromDisk = true
+            onMixerSnapshotChanged(mixer.snapshot.value)
         }
 
         serviceScope.launch {
@@ -120,80 +173,121 @@ class LunivaPlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = exoPlayer
-        // Keep playing in background if actively playing; stop cleanly if paused/idle.
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+        // Keep playing in background if any tracks are actively playing; stop cleanly if paused/idle.
+        if (!mixer.snapshot.value.isPlaying) {
             sleepTimer.cancel()
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        unregisterBecomingNoisyReceiver()
+        persistJob?.cancel()
         sleepTimer.cancel()
-        mediaSession?.run {
-            player.removeListener(playerListener)
-            player.release()
-            release()
-        }
+        mixer.releaseAll()
+        mediaSession?.release()
         mediaSession = null
-        exoPlayer = null
-        LunivaPlaybackStateHolder.update {
-            PlaybackUiState(userVolume = userVolume)
+        isSessionActive = false
+        LunivaPlaybackStateHolder.update { state ->
+            PlaybackUiState(masterVolume = state.masterVolume)
         }
         serviceScope.cancel()
         super.onDestroy()
     }
 
-    private fun applyEffectiveVolume() {
-        exoPlayer?.volume = (userVolume * fadeMultiplier).coerceIn(0f, 1f)
+    private fun registerBecomingNoisyReceiver() {
+        if (!noisyReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                becomingNoisyReceiver,
+                IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            noisyReceiverRegistered = true
+        }
     }
 
-    private val playerListener = object : Player.Listener {
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            LunivaPlaybackStateHolder.update { state ->
-                state.copy(
-                    isPlaying = isPlaying,
-                    hasActiveSession = (exoPlayer?.mediaItemCount ?: 0) > 0,
-                    errorMessage = if (isPlaying) null else state.errorMessage
-                )
-            }
+    private fun unregisterBecomingNoisyReceiver() {
+        if (noisyReceiverRegistered) {
+            runCatching { unregisterReceiver(becomingNoisyReceiver) }
+            noisyReceiverRegistered = false
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun onMixerSnapshotChanged(snapshot: MixerSnapshot) {
+        if (snapshot.isPlaying) {
+            isSessionActive = true
+        }
+        if (snapshot.tracks.isEmpty()) {
+            isSessionActive = false
         }
 
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            val isBuffering = playbackState == Player.STATE_BUFFERING
-            val hasMedia = (exoPlayer?.mediaItemCount ?: 0) > 0 && playbackState != Player.STATE_IDLE
-            LunivaPlaybackStateHolder.update { state ->
-                state.copy(
-                    isBuffering = isBuffering,
-                    hasActiveSession = hasMedia
-                )
-            }
+        LunivaPlaybackStateHolder.update { current ->
+            current
+                .withMixerSnapshot(snapshot)
+                .copy(hasActiveSession = isSessionActive && snapshot.tracks.isNotEmpty())
         }
 
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            val soundId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
-            LunivaPlaybackStateHolder.update { state ->
-                state.copy(
-                    currentSoundId = soundId,
-                    hasActiveSession = soundId != null,
-                    errorMessage = null
-                )
-            }
-            if (soundId != null) {
-                serviceScope.launch {
-                    preferences.recordSoundPlayed(soundId)
-                }
-            }
+        if (::sessionPlayer.isInitialized) {
+            sessionPlayer.notifyMixerStateChanged()
         }
 
-        override fun onPlayerError(error: PlaybackException) {
-            LunivaPlaybackStateHolder.update { state ->
-                state.copy(
-                    isPlaying = false,
-                    isBuffering = false,
-                    errorMessage = error.localizedMessage ?: "Audio playback error"
-                )
-            }
+        if (isRestoredFromDisk) {
+            schedulePersistMixerConfig(snapshot)
+        }
+    }
+
+    private fun schedulePersistMixerConfig(snapshot: MixerSnapshot) {
+        persistJob?.cancel()
+        persistJob = serviceScope.launch {
+            delay(250L)
+            preferences.saveMixerConfiguration(
+                tracks = mixer.getPersistedTracks(),
+                selectedSoundId = snapshot.selectedSoundId,
+                masterVolume = snapshot.masterVolume
+            )
+        }
+    }
+
+    private fun stopCompleteSession() {
+        sleepTimer.cancel()
+        isSessionActive = false
+        mixer.stopAllAndReleasePlayers(clearTracks = false)
+    }
+
+    private fun localizedContext(): Context {
+        return LocaleHelper.createLocalizedContext(
+            applicationContext,
+            LocaleHelper.getSavedLanguageSync(applicationContext)
+        )
+    }
+
+    private fun resolveNotificationTitle(snapshot: MixerSnapshot): String {
+        val ctx = localizedContext()
+        val enabled = snapshot.activeTracks
+        val primaryId = snapshot.selectedSoundId
+            ?.takeIf { id -> enabled.any { it.soundId == id } }
+            ?: enabled.firstOrNull()?.soundId
+            ?: snapshot.tracks.firstOrNull()?.soundId
+        val primarySound = catalogRepository.getById(primaryId)
+        val primaryTitle = primarySound?.let { ctx.getString(it.titleRes) }
+            ?: ctx.getString(R.string.app_name)
+
+        return if (enabled.size > 1) {
+            "$primaryTitle + ${enabled.size - 1}"
+        } else {
+            primaryTitle
+        }
+    }
+
+    private fun resolveNotificationSubtitle(snapshot: MixerSnapshot): String {
+        val ctx = localizedContext()
+        val count = snapshot.activeTrackCount
+        return if (count > 1) {
+            ctx.getString(R.string.mixer_active_count, count)
+        } else {
+            ctx.getString(R.string.brand_tagline)
         }
     }
 
@@ -203,17 +297,11 @@ class LunivaPlaybackService : MediaSessionService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
-            val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
-                .buildUpon()
-                .add(LunivaSessionCommands.CMD_START_TIMER)
-                .add(LunivaSessionCommands.CMD_CANCEL_TIMER)
-                .add(LunivaSessionCommands.CMD_SET_FADE_OUT)
-                .add(LunivaSessionCommands.CMD_SET_VOLUME)
-                .add(LunivaSessionCommands.CMD_STOP_SESSION)
-                .build()
+            val builder = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+            LunivaSessionCommands.ALL_CUSTOM_COMMANDS.forEach { builder.add(it) }
 
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(sessionCommands)
+                .setAvailableSessionCommands(builder.build())
                 .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
                 .build()
         }
@@ -225,6 +313,108 @@ class LunivaPlaybackService : MediaSessionService() {
             args: Bundle
         ): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
+                LunivaSessionCommands.ACTION_ADD_OR_ACTIVATE_TRACK -> {
+                    val soundId = args.getString(LunivaSessionCommands.EXTRA_SOUND_ID)
+                    val assetUri = args.getString(LunivaSessionCommands.EXTRA_ASSET_URI)
+                        ?: catalogRepository.getById(soundId)?.assetUriString
+                    val initialVolume = args.getFloat(
+                        LunivaSessionCommands.EXTRA_VOLUME,
+                        MultiTrackAudioMixer.DEFAULT_TRACK_VOLUME
+                    )
+                    val selectTrack = args.getBoolean(LunivaSessionCommands.EXTRA_SELECT_TRACK, true)
+                    val startImmediately = args.getBoolean(LunivaSessionCommands.EXTRA_START_IMMEDIATELY, true)
+
+                    if (!soundId.isNullOrBlank() && !assetUri.isNullOrBlank()) {
+                        if (startImmediately) {
+                            isSessionActive = true
+                        }
+                        mixer.addOrActivateTrack(
+                            soundId = soundId,
+                            assetUri = assetUri,
+                            initialVolume = initialVolume,
+                            selectTrack = selectTrack,
+                            startImmediately = startImmediately
+                        )
+                        serviceScope.launch {
+                            preferences.recordSoundPlayed(soundId)
+                        }
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_TOGGLE_TRACK_ENABLED -> {
+                    val soundId = args.getString(LunivaSessionCommands.EXTRA_SOUND_ID)
+                    if (!soundId.isNullOrBlank()) {
+                        mixer.toggleTrackEnabled(soundId)
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_SET_TRACK_ENABLED -> {
+                    val soundId = args.getString(LunivaSessionCommands.EXTRA_SOUND_ID)
+                    val enabled = args.getBoolean(LunivaSessionCommands.EXTRA_ENABLED, true)
+                    if (!soundId.isNullOrBlank()) {
+                        mixer.setTrackEnabled(soundId, enabled)
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_REMOVE_TRACK -> {
+                    val soundId = args.getString(LunivaSessionCommands.EXTRA_SOUND_ID)
+                    if (!soundId.isNullOrBlank()) {
+                        mixer.removeTrack(soundId)
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_REPLACE_TRACK -> {
+                    val oldSoundId = args.getString(LunivaSessionCommands.EXTRA_SOUND_ID)
+                    val newSoundId = args.getString(LunivaSessionCommands.EXTRA_NEW_SOUND_ID)
+                    val newAssetUri = args.getString(LunivaSessionCommands.EXTRA_ASSET_URI)
+                        ?: catalogRepository.getById(newSoundId)?.assetUriString
+                    if (!oldSoundId.isNullOrBlank() && !newSoundId.isNullOrBlank() && !newAssetUri.isNullOrBlank()) {
+                        mixer.replaceTrack(oldSoundId, newSoundId, newAssetUri)
+                        serviceScope.launch {
+                            preferences.recordSoundPlayed(newSoundId)
+                        }
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_SELECT_TRACK -> {
+                    val soundId = args.getString(LunivaSessionCommands.EXTRA_SOUND_ID)
+                    if (!soundId.isNullOrBlank()) {
+                        mixer.selectTrack(soundId)
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_SET_TRACK_VOLUME -> {
+                    val soundId = args.getString(LunivaSessionCommands.EXTRA_SOUND_ID)
+                    val volume = args.getFloat(
+                        LunivaSessionCommands.EXTRA_VOLUME,
+                        MultiTrackAudioMixer.DEFAULT_TRACK_VOLUME
+                    )
+                    if (!soundId.isNullOrBlank()) {
+                        mixer.setTrackVolume(soundId, volume)
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_SET_MASTER_VOLUME -> {
+                    val volume = args.getFloat(
+                        LunivaSessionCommands.EXTRA_VOLUME,
+                        mixer.snapshot.value.masterVolume
+                    )
+                    mixer.setMasterVolume(volume)
+                }
+
+                LunivaSessionCommands.ACTION_PLAY_ALL -> {
+                    isSessionActive = true
+                    mixer.playAll()
+                }
+
+                LunivaSessionCommands.ACTION_PAUSE_ALL -> {
+                    mixer.pauseAll()
+                }
+
+                LunivaSessionCommands.ACTION_STOP_SESSION -> {
+                    stopCompleteSession()
+                }
+
                 LunivaSessionCommands.ACTION_START_TIMER -> {
                     val minutes = args.getInt(LunivaSessionCommands.EXTRA_DURATION_MINUTES, 30)
                     val fadeOut = args.getBoolean(LunivaSessionCommands.EXTRA_FADE_OUT_ENABLED, true)
@@ -238,28 +428,6 @@ class LunivaPlaybackService : MediaSessionService() {
                 LunivaSessionCommands.ACTION_SET_FADE_OUT -> {
                     val enabled = args.getBoolean(LunivaSessionCommands.EXTRA_FADE_OUT_ENABLED, true)
                     sleepTimer.setFadeOutEnabled(enabled)
-                }
-
-                LunivaSessionCommands.ACTION_SET_VOLUME -> {
-                    userVolume = args.getFloat(LunivaSessionCommands.EXTRA_VOLUME, userVolume)
-                        .coerceIn(0f, 1f)
-                    applyEffectiveVolume()
-                    LunivaPlaybackStateHolder.update { it.copy(userVolume = userVolume) }
-                }
-
-                LunivaSessionCommands.ACTION_STOP_SESSION -> {
-                    sleepTimer.cancel()
-                    exoPlayer?.stop()
-                    exoPlayer?.clearMediaItems()
-                    LunivaPlaybackStateHolder.update { state ->
-                        state.copy(
-                            currentSoundId = null,
-                            isPlaying = false,
-                            isBuffering = false,
-                            hasActiveSession = false,
-                            errorMessage = null
-                        )
-                    }
                 }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))

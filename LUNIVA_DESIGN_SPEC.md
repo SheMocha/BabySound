@@ -115,24 +115,29 @@ Each grid tile features:
 
 ---
 
-## 6. Main Sound Player Design
+## 6. Main Multi-Sound Mixer & Player Screen Design
 
-The centerpiece of Luniva. When switching sounds via Previous/Next or category shortcuts, the background color animates smoothly (`animateColorAsState`) and the large central illustration transitions cleanly (`AnimatedContent`).
+The centerpiece of Luniva is a **real simultaneous Multi-Sound Mixer** modeled after the primary reference layout (`com.dreamstudio.babysleepsounds`), preserving per-sound animated vibrant colors (`animateColorAsState`) and large central custom vector artwork (`AnimatedContent`).
 
 ### Vertical Layout (Top to Bottom)
 1. **Top Utility Bar:**
-   - Back button
-   - **Sleep Timer Pill** (shows `Timer` or live countdown `MM:SS`; opens Sleep Timer sheet)
-   - Favorite Star toggle
-2. **Sound Category Shortcuts Row:** Compact scrollable pills (`Household`, `Baby Sounds`, `Nature`, `Sleep Music`) allowing instant jumps to any category's sounds without leaving the player.
-3. **Large Central Sound Illustration:** Custom animated Compose `Canvas` artwork inside a soft glowing circle (e.g., orange hair dryer with warm air swirls, turquoise raincloud with falling raindrops, pink pulsing heart, colorful tumbling washing machine, blue rolling ocean waves, soft blue sound ripples).
-4. **Sound Name & Category Label:** Centered `Fredoka` display headline.
-5. **Primary Transport Controls:**
-   - **Previous Sound** button (cycles cleanly across the sound catalog)
-   - **Large Play / Pause** button (`84.dp`, cream-white circular tactile surface)
-   - **Next Sound** button (cycles cleanly across the sound catalog)
-6. **Compact Volume Control:** Rounded translucent bar with mute/low/high icons and responsive `Slider` directly mapped to `ExoPlayer.volume`.
-7. **No Progress Bar:** Continuous looping sleep sounds intentionally omit any seek bar or timeline.
+   - Left: Back button + **Favorite Star** toggle (for the currently spotlighted sound)
+   - Center: **Large Sleep Timer Pill** (`Timer` or live countdown `MM:SS`; controls the **entire** multi-sound mixer)
+   - Right: **Master Volume Control Pill** (displays live `%` and toggles quick inline Master Volume slider)
+2. **Multi-Track Mixer Rack (`mixer_tracks_row`):**
+   - Scrollable horizontal rack displaying every sound currently in the mix (supports up to **8 simultaneous tracks**, verified for 5+ simultaneous tracks) plus an **`+ Add Sound`** card (`mixer_add_sound_button`).
+   - Each **Mixer Track Card** contains:
+     - Active **Enable / Disable** toggle (`On` / `Off`) — independently turns that track on or off without affecting any other track
+     - **Track Settings** button (`Icons.Rounded.Tune`) — opens `TrackSettingsSheet` (enable toggle, precise volume slider, **Change Sound**, **Remove from Mix**)
+     - Sound illustration icon — tapping updates the large central spotlight illustration & background theme **without stopping any active tracks**
+     - Sound title & live percentage
+     - **Individual Volume Slider (`0–100%`) directly below the sound icon**
+   - **`SoundPickerSheet`:** Categorized grid of all 22 sounds showing `"In Mix"` indicators (preventing duplicate tracks) and `"PRO"` badges for locked Premium sounds (opening `PremiumScreen` without interrupting active playback).
+3. **Large Central Sound Illustration:** Custom animated Compose `Canvas` artwork of the selected track inside a soft glowing circle, with sound title and category below.
+4. **Bottom Controls:**
+   - **Previous** / **Large Play-Pause** (plays or pauses ALL enabled tracks together) / **Next**
+   - Always-accessible **Master Volume Slider** scaling all active tracks proportionally without overwriting individual track volumes.
+5. **No Progress Bar:** Continuous looping sleep sounds intentionally omit any seek bar or timeline.
 
 ---
 
@@ -142,37 +147,39 @@ Displayed at the bottom of non-player screens (`Home`, `Sound Library`, `Favorit
 
 ### Included Elements
 - Small rounded badge showing the active sound's color and custom illustration icon
-- Active sound name (and optional subtle "Playing / Paused" label)
-- **Play / Pause** circular button
-- **Close / Stop** button (`Icons.Rounded.Close`)
+- Active sound name + compact `+N` badge when multiple sounds are playing simultaneously
+- **Play / Pause** circular button (controls the entire active mix)
+- **Close / Stop** button (`Icons.Rounded.Close`, stops all active tracks and releases players while preserving the saved mix configuration)
 
 ### Explicitly Excluded Elements
 - **NO progress bar** (`LinearProgressIndicator` / `CircularProgressIndicator`)
 - **NO seek bar** (`Slider`)
 - **NO timeline, elapsed time, total duration, or playback position indicator**
+- **NO advertisements**
 
-Tapping the mini-player body re-opens the full Main Sound Player immediately without interrupting playback.
-
----
-
-## 8. Playback Behavior & Audio Engine
-
-Powered by **AndroidX Media3 (`ExoPlayer` + `MediaSessionService`)**:
-- `LunivaPlaybackService` owns the `ExoPlayer` instance and `MediaSession`, surviving normal Activity destruction and screen lock.
-- **Continuous Looping:** `Player.REPEAT_MODE_ONE` paired with equal-power crossfaded `.wav` files for seamless playback.
-- **Previous / Next:** Handled in both UI (`LunivaViewModel` / `LunivaAudioController`) and service/catalog ordering so switching tracks seamlessly transitions audio, metadata, notification title, and player visuals.
-- **Audio Focus & Interruptions:** `AudioAttributes(USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC)` with `handleAudioFocus = true` handles phone calls and competing audio cleanly.
-- **Headphone Disconnection:** `setHandleAudioBecomingNoisy(true)` automatically pauses audio if headphones disconnect.
-- **Lock-Screen & Notification Controls:** Exposed automatically via `MediaSession` with `PendingIntent` back to `MainActivity`.
-- **Foreground Service Compliance:** Declared with `android:foregroundServiceType="mediaPlayback"` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` + `WAKE_LOCK`.
+Tapping the mini-player body re-opens the full Multi-Sound Mixer immediately without interrupting playback.
 
 ---
 
-## 9. Timer Behavior
+## 8. Simultaneous Multi-Track Audio Mixer & Playback Engine
 
-- **Options:** `15`, `30`, `45`, `60`, `90` minutes + Custom minute input (`1–480` min), plus a persisted **Default Timer Duration** preference (`0/Off, 15, 30, 45, 60, 90` min) highlighted in `SleepTimerSheet`.
-- **Execution:** Driven inside `LunivaPlaybackService` by `SleepTimerController` using `SystemClock.elapsedRealtime()` so countdowns continue accurately with the screen locked or app backgrounded.
-- **Gradual Fade-Out:** Persisted toggle (`timer_fade_out`) smoothly lowers playback volume over the final 30 seconds before automatically pausing playback and restoring the user's volume level for the next session.
+Powered by **AndroidX Media3 (`ExoPlayer` + `SimpleBasePlayer` + `MediaSessionService`)** via `MultiTrackAudioMixer`:
+- **True Simultaneous Playback (`MAX_SIMULTANEOUS_TRACKS = 8`):** Every enabled track owns its own independent `ExoTrackAudioPlayer` wrapping a dedicated `ExoPlayer` configured with `Player.REPEAT_MODE_ONE`, `C.WAKE_MODE_LOCAL`, `handleAudioFocus = false`, and `handleAudioBecomingNoisy = false`.
+- **No Track Interference:** Adding or activating a sound from the Mixer, Sound Library, Favorites, or Recently Played **never** stops existing active tracks. Disabling or removing a track releases **only** that track's `ExoPlayer` while all remaining tracks continue playing uninterrupted. Duplicate players for the same `soundId` are prevented by design.
+- **Independent & Master Volume Calculation:** Each track's effective output volume is computed continuously as:
+  `effectiveVolume = clamp(trackVolume * masterVolume * fadeMultiplier * duckMultiplier, 0f, 1f)`
+  Adjusting an individual slider alters only that track; adjusting Master Volume scales the complete mix without ever mutating saved individual track volumes.
+- **Centralized Audio Focus (`AndroidAudioFocusCoordinator`):** `MultiTrackAudioMixer` requests Android AudioFocus (`AUDIOFOCUS_GAIN` with `USAGE_MEDIA` / `AUDIO_CONTENT_TYPE_MUSIC`) **once** for the entire mix so individual track players never steal focus from one another. Handles transient loss (pauses all tracks and auto-resumes on gain), ducking (scales all tracks to `0.25x`), and permanent loss (pauses all tracks cleanly).
+- **Headphone Disconnection:** `LunivaPlaybackService` registers a single `BroadcastReceiver` for `AudioManager.ACTION_AUDIO_BECOMING_NOISY` that pauses all active tracks together.
+- **Foreground Service & Lock-Screen Controls (`MixerSessionPlayer`):** `MediaSession` is backed by a Media3 `SimpleBasePlayer` adapter (`MixerSessionPlayer`) representing the complete mix (e.g., `"Hair Dryer + 4"`). System notification and lock-screen Play/Pause/Stop controls manage all active tracks together under `android:foregroundServiceType="mediaPlayback"`.
+
+---
+
+## 9. Timer Behavior (Synchronized Multi-Track)
+
+- **Options:** `15`, `30`, `45`, `60`, `90` minutes + Custom minute input (`1–480` min), plus persisted **Default Timer Duration** (`0/Off, 15, 30, 45, 60, 90` min).
+- **Execution:** Driven inside `LunivaPlaybackService` by `SleepTimerController` using `SystemClock.elapsedRealtime()` so countdowns remain accurate while backgrounded or with the screen locked.
+- **Synchronized Fade-Out & Full Stop:** When gradual fade-out (`timer_fade_out`) is enabled, `SleepTimerController` drives `mixer.setFadeMultiplier(...)` over the final 30 seconds, fading **ALL active tracks together**. When the timer expires, `mixer.stopAllAndReleasePlayers(clearTracks = false)` stops and releases **all** track players cleanly while keeping the user's saved mix ready for the next bedtime session.
 - **Separation from Playback Progress:** Timer countdown is an independent utility control and is never rendered as a media seek/progress bar.
 
 ---
@@ -220,9 +227,11 @@ All user preferences and history are persisted offline via **Jetpack DataStore P
 | `last_played_sound_id` | `String` | `null` | Quick-play target on Home screen |
 | `recent_sound_ids` | `String` (CSV) | `""` | Deduplicated MRU history (max 10) |
 | `favorite_sound_ids` | `Set<String>` | `emptySet()` | Starred favorite sound IDs |
+| `mixer_tracks_config` | `String` | `""` | Serialized multi-sound mixer tracks (`soundId:vol:enabled\|...`), restored on launch **without auto-playing** |
+| `selected_sound_id` | `String` | `null` | Last spotlighted sound ID in the Mixer screen |
 | `language_code` | `String` | `"system"` | `system`, `en`, or `tr` (mirrored to `luniva_locale_sync`) |
 | `default_timer_minutes` | `Int` | `30` | Default timer preset (`0..480`) |
-| `default_volume` | `Float` | `0.70f` | Default playback volume (`0.05f..1.0f`) |
+| `default_volume` | `Float` | `0.80f` | Master volume level (`0.05f..1.0f`) |
 | `timer_fade_out` | `Boolean` | `true` | 30-second gradual fade-out toggle |
 
 ---
@@ -327,21 +336,22 @@ Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platfor
   - `com.luniva.data.models` — `SoundCategory`, `SoundItem` (with `isPremium`), `SoundIllustrationType`
   - `com.luniva.data.repositories` — `SoundCatalogRepository` (AssetManager-verified catalog with Free/Premium access filtering)
   - `com.luniva.data.preferences` — `LunivaPreferences` (DataStore persistence for favorites, recents, language, timer, fade-out, volume)
-  - `com.luniva.audio.service` — `LunivaPlaybackService`, `LunivaPlaybackStateHolder`, `LunivaSessionCommands`
-  - `com.luniva.audio.player` — `LunivaAudioController` (`MediaController` bridge with localized metadata)
+  - `com.luniva.audio.mixer` — `MixerModels`, `MixerConfigSerializer`, `MultiTrackAudioMixer`, `ExoTrackAudioPlayer`, `AndroidAudioFocusCoordinator`
+  - `com.luniva.audio.service` — `LunivaPlaybackService`, `MixerSessionPlayer`, `LunivaPlaybackStateHolder`, `LunivaSessionCommands`
+  - `com.luniva.audio.player` — `LunivaAudioController` (`MediaController` bridge dispatching multi-track mixer commands)
   - `com.luniva.audio.timer` — `SleepTimerController`
   - `com.luniva.monetization.config` — `MonetizationConfig` (Play product ID placeholders, AdMob test IDs, guardrails)
   - `com.luniva.monetization.entitlement` — `PremiumEntitlementModels`, `EntitlementResolver`, `PremiumEntitlementManager`
   - `com.luniva.monetization.billing` — `PurchaseVerificationBridge`, `OnDevicePlayBillingVerifier`, `LunivaBillingManager`
   - `com.luniva.monetization.ads` — `AdPlacementPolicy`, `LunivaConsentAndAdManager`, `LunivaAdBanner`
   - `com.luniva.features.illustrations` — `SoundArtworkCanvas` (original animated Compose vector art for all 22 sounds)
-  - `com.luniva.features.home` — `HomeScreen` (night sky, quick Play, Recently Played strip, 4 shortcuts, subtle PRO badge)
-  - `com.luniva.features.library` — `SoundLibraryScreen` (Free/Premium tiles + gated banner)
-  - `com.luniva.features.player` — `SoundPlayerScreen`, `SleepTimerSheet`
+  - `com.luniva.features.home` — `HomeScreen` (night sky, quick Play resuming saved mix, Recently Played strip, 4 shortcuts, subtle PRO badge)
+  - `com.luniva.features.library` — `SoundLibraryScreen` (Free/Premium tiles highlighting all active mixer tracks + gated banner)
+  - `com.luniva.features.player` — `SoundPlayerScreen` (Multi-Sound Mixer UI), `MixerSheets` (`SoundPickerSheet`, `TrackSettingsSheet`), `SleepTimerSheet`
   - `com.luniva.features.favorites` — `FavoritesScreen` (illustrated grid + `EmptyFavoritesIllustration` + gated banner)
   - `com.luniva.features.premium` — `PremiumScreen` (`PremiumHeroIllustration`, dynamic Play plans, disclosures, legal dialogs)
   - `com.luniva.features.settings` — `SettingsScreen` (live entitlement status, real Restore Purchases, Ad Privacy options, gated banner)
-  - `com.luniva.features.common` — `LunivaViewModel`, `LunivaMiniPlayer`, `SoundGridTile`
+  - `com.luniva.features.common` — `LunivaViewModel`, `MixerTrackUiModel`, `LunivaMiniPlayer`, `SoundGridTile`
 
 ---
 
@@ -354,25 +364,17 @@ Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platfor
 
 ---
 
-## 15. Implementation Phases
+## 15. Implementation Phases & Known Limitations
 
-- **Phase 1 — Core Experience (Completed):**
-  - `LUNIVA_DESIGN_SPEC.md` in project root
-  - Colorful illustrated theme, typography, and 22 original sound illustrations + 22 local looping audio assets
-  - Illustrated Home screen with large Play button & 4 shortcuts
-  - 4-category illustrated Sound Library grid with favorite stars
-  - Per-sound colorful Main Sound Player with Previous/Next, Play/Pause, Volume, Category shortcuts, and Timer
-  - Compact Bottom Mini-Player strictly without any progress bar / seek bar / timeline
-  - Media3 `ExoPlayer` + `MediaSessionService` background playback & background sleep timer
-- **Phase 2 — Favorites, Recently Played, Localization & Settings (Completed):**
-  - Complete Favorites system with immediate star toggle, dedicated illustrated `FavoritesScreen`, friendly illustrated empty state, and DataStore persistence
-  - Recently Played sounds section on `HomeScreen` (deduplicated MRU, max 10 items, persisted locally, one-tap playback)
-  - Full Turkish (`values-tr`) & English (`values`) localization with live in-app switching (`LocaleHelper`), device-language default fallback, localized Media3 metadata, and zero hardcoded UI text
-  - Complete Settings screen and offline DataStore persistence
-- **Phase 3 — Monetization, Consent & Entitlements (Completed in Code — Play Console / AdMob Live Setup Required):**
-  - Official Google Play Billing Library (`7.1.1`) integration for Monthly Sub, Yearly Sub, and Lifetime One-Time Purchase with dynamic pricing, acknowledgement, pending handling, and Restore Purchases
-  - Centralized `PremiumEntitlementManager` & `EntitlementResolver` (live Play reconciliation, revocation on expiry/refund, bounded offline grace cache, backend verification bridge)
-  - Colorful illustrated `PremiumScreen` with recurring vs one-time disclosures and legal dialogs
-  - Free (12 sounds) vs Premium (10 sounds) catalog access control with non-interrupting lock flow
-  - Google Mobile Ads SDK (`23.6.0`) + Google UMP (`3.1.0`) consent flow + `AdPlacementPolicy` strictly blocking ads for Premium users, during playback, during timer countdown, on player controls, and inside mini-player
-  - Comprehensive offline JVM unit verification tests and production release checklist
+- **Phase 1 — Core Experience (Completed):** Illustrated theme, typography, 22 sound illustrations + 22 local looping `.wav` assets, Home, Sound Library, Main Player, compact Mini-Player without progress bar, Media3 background playback & timer.
+- **Phase 2 — Favorites, Recently Played, Localization & Settings (Completed):** Star favorites + dedicated `FavoritesScreen`, deduplicated MRU Recently Played (max 10), full English & Turkish localization (`LocaleHelper`), Settings & DataStore persistence.
+- **Phase 3 — Monetization, Consent & Entitlements (Completed in Code — Play Console / AdMob Live Setup Required):** Google Play Billing `7.1.1` (Monthly, Yearly, Lifetime), `PremiumEntitlementManager`, `PremiumScreen`, 12 Free + 10 Premium sounds, Google Mobile Ads `23.6.0` + UMP `3.1.0` + bedtime-safe `AdPlacementPolicy`.
+- **Critical Fix — Real Simultaneous Multi-Sound Mixer (Completed in Code — Device Audio Verification Required):**
+  - Replaced single-player architecture with `MultiTrackAudioMixer` supporting up to **8 simultaneous independent looping `ExoPlayer` tracks** (`ExoTrackAudioPlayer`).
+  - Centralized Android AudioFocus (`AndroidAudioFocusCoordinator`) and `ACTION_AUDIO_BECOMING_NOISY` receiver so active tracks never compete with each other and pause/duck/resume cleanly together.
+  - Media3 `SimpleBasePlayer` (`MixerSessionPlayer`) exposes lock-screen & notification Play/Pause/Stop controls for the complete mix inside foreground `LunivaPlaybackService`.
+  - Rebuilt `SoundPlayerScreen` with reference-style Multi-Sound Mixer rack (per-track icon, enable toggle, settings sheet, individual volume slider directly below icon, `+ Add Sound` sheet, Master Volume, large central illustration, synchronized Sleep Timer).
+  - Persists mixer track list, individual track volumes, selected track, and master volume in DataStore and restores them on launch **without auto-starting audio**.
+- **Known Limitations:**
+  - Maximum simultaneous tracks is capped at `8` (`MultiTrackAudioMixer.MAX_SIMULTANEOUS_TRACKS`) to stay well within Android `AudioTrack` / hardware mixer resource limits across low-end and mid-range devices.
+  - Cloud build sandbox lacks physical audio hardware and Android Emulator/ADB; all mixer orchestration, multi-track isolation, independent/master volume scaling, focus loss/ducking, timer fade-out/stop, and persistence rules are verified via deterministic JVM unit tests, while live audible multi-track output and physical screen-lock playback must be verified on a real Android device.
