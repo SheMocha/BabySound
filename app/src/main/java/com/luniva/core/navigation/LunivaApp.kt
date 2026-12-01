@@ -30,12 +30,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.ui.res.stringResource
 import com.luniva.core.theme.LunivaNightBlue
 import com.luniva.features.common.LunivaMiniPlayer
 import com.luniva.features.common.LunivaViewModel
 import com.luniva.features.favorites.FavoritesScreen
 import com.luniva.features.home.HomeScreen
 import com.luniva.features.library.SoundLibraryScreen
+import com.luniva.features.mixstudio.MixStudioScreen
 import com.luniva.features.player.SleepTimerSheet
 import com.luniva.features.player.SoundPlayerScreen
 import com.luniva.features.premium.PremiumScreen
@@ -103,6 +105,9 @@ fun LunivaApp(viewModel: LunivaViewModel) {
     }
 
     val activeSound = uiState.activeSound
+    val activeMixLabel = uiState.activePreset?.let { stringResource(id = it.titleRes) }
+        ?: uiState.activeCustomMix?.name
+        ?: uiState.playback.activeMixName
     val showMiniPlayer = !isPlayerRoute && activeSound != null && uiState.playback.hasActiveSession
 
     Box(
@@ -143,7 +148,62 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                             launchSingleTop = true
                         }
                     },
-                    onOpenPremium = { openPremiumScreen() }
+                    onOpenPremium = { openPremiumScreen() },
+                    onOpenMixStudio = {
+                        navController.navigate(LunivaRoutes.MIX_STUDIO) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            composable(LunivaRoutes.MIX_STUDIO) {
+                MixStudioScreen(
+                    uiState = uiState,
+                    hasMiniPlayer = showMiniPlayer,
+                    onBack = { popWithSafeBoundaryCheck() },
+                    onPlayPreset = { preset ->
+                        ensureNotificationPermissionOnce()
+                        val primarySoundId = viewModel.playPresetMix(preset)
+                        navController.navigate(LunivaRoutes.playerRoute(primarySoundId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onPlayCustomMix = { mix ->
+                        ensureNotificationPermissionOnce()
+                        val primarySoundId = viewModel.playCustomMix(mix)
+                        navController.navigate(LunivaRoutes.playerRoute(primarySoundId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onEditCustomMix = { mix ->
+                        ensureNotificationPermissionOnce()
+                        val primarySoundId = viewModel.openCustomMixForEdit(mix)
+                        navController.navigate(LunivaRoutes.playerRoute(primarySoundId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onStartEmptyMix = {
+                        viewModel.startEmptyCustomMix()
+                        navController.navigate(LunivaRoutes.playerRoute(viewModel.getDefaultSound().id)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSaveCurrentMixAsNew = { name, timerMinutes ->
+                        viewModel.saveCurrentMixAsNew(name, timerMinutes)
+                    },
+                    onSaveChangesToCustomMix = { existingId, name, timerMinutes ->
+                        viewModel.saveChangesToActiveCustomMix(existingId, name, timerMinutes)
+                    },
+                    onRenameCustomMix = { id, newName ->
+                        viewModel.renameCustomMix(id, newName)
+                    },
+                    onDuplicateCustomMix = { id, copyName ->
+                        viewModel.duplicateCustomMix(id, copyName)
+                    },
+                    onDeleteCustomMix = { id ->
+                        viewModel.deleteCustomMix(id)
+                    }
                 )
             }
 
@@ -271,6 +331,17 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                             ensureNotificationPermissionOnce()
                             viewModel.replaceTrack(oldSoundId, newSound)
                         }
+                    },
+                    onSaveAsNewMix = { name, timerMinutes ->
+                        viewModel.saveCurrentMixAsNew(name, timerMinutes)
+                    },
+                    onSaveChangesToCustomMix = { existingId, name, timerMinutes ->
+                        viewModel.saveChangesToActiveCustomMix(existingId, name, timerMinutes)
+                    },
+                    onOpenMixStudio = {
+                        navController.navigate(LunivaRoutes.MIX_STUDIO) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -287,6 +358,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                 LunivaMiniPlayer(
                     sound = activeSound,
                     activeTrackCount = uiState.activeTrackCount,
+                    activeMixLabel = activeMixLabel,
                     isPlaying = uiState.playback.isPlaying,
                     onOpenPlayer = {
                         navController.navigate(LunivaRoutes.playerRoute(activeSound.id)) {

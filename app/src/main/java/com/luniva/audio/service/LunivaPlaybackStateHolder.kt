@@ -17,7 +17,12 @@ data class PlaybackUiState(
     val isBuffering: Boolean = false,
     val hasActiveSession: Boolean = false,
     val timerState: SleepTimerState = SleepTimerState(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val activeMixId: String? = null,
+    val activeMixName: String? = null,
+    val activeMixIsPreset: Boolean = false,
+    val activeMixPresetSourceId: String? = null,
+    val isMixModified: Boolean = false
 ) {
     /** Currently spotlighted track ID (shown in large illustration and Mini-Player primary label). */
     val currentSoundId: String?
@@ -52,7 +57,12 @@ data class PlaybackUiState(
         isPlaying = snapshot.isPlaying,
         isBuffering = false,
         hasActiveSession = snapshot.hasActiveSession,
-        errorMessage = snapshot.errorMessage
+        errorMessage = snapshot.errorMessage,
+        activeMixId = snapshot.activeMixId,
+        activeMixName = snapshot.activeMixName,
+        activeMixIsPreset = snapshot.activeMixIsPreset,
+        activeMixPresetSourceId = snapshot.activeMixPresetSourceId,
+        isMixModified = snapshot.isMixModified
     )
 }
 

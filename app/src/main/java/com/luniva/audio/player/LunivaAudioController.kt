@@ -201,6 +201,65 @@ class LunivaAudioController(
         }
     }
 
+    /**
+     * Atomically replaces all tracks in [LunivaPlaybackService]'s [MultiTrackAudioMixer] with the
+     * given mix tracks & exact individual volumes, ensuring ZERO old tracks keep playing.
+     */
+    fun loadMix(
+        tracks: List<com.luniva.data.mix.MixTrackVolume>,
+        mixId: String?,
+        mixName: String?,
+        isPreset: Boolean,
+        presetSourceId: String?,
+        startImmediately: Boolean = true
+    ) {
+        val args = Bundle().apply {
+            putString(
+                LunivaSessionCommands.EXTRA_MIX_TRACKS_SERIALIZED,
+                com.luniva.data.mix.MixTrackSerializer.serialize(tracks)
+            )
+            putString(LunivaSessionCommands.EXTRA_MIX_ID, mixId)
+            putString(LunivaSessionCommands.EXTRA_MIX_NAME, mixName)
+            putBoolean(LunivaSessionCommands.EXTRA_MIX_IS_PRESET, isPreset)
+            putString(LunivaSessionCommands.EXTRA_MIX_PRESET_SOURCE_ID, presetSourceId)
+            putBoolean(LunivaSessionCommands.EXTRA_START_IMMEDIATELY, startImmediately)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_LOAD_MIX, args)
+        }
+    }
+
+    /**
+     * Clears the active mixer cleanly so the user can compose a brand new custom mix from scratch.
+     */
+    fun startEmptyMix() {
+        loadMix(
+            tracks = emptyList(),
+            mixId = null,
+            mixName = null,
+            isPreset = false,
+            presetSourceId = null,
+            startImmediately = false
+        )
+    }
+
+    fun updateActiveMixMetadata(
+        mixId: String?,
+        mixName: String?,
+        isPreset: Boolean,
+        presetSourceId: String?
+    ) {
+        val args = Bundle().apply {
+            putString(LunivaSessionCommands.EXTRA_MIX_ID, mixId)
+            putString(LunivaSessionCommands.EXTRA_MIX_NAME, mixName)
+            putBoolean(LunivaSessionCommands.EXTRA_MIX_IS_PRESET, isPreset)
+            putString(LunivaSessionCommands.EXTRA_MIX_PRESET_SOURCE_ID, presetSourceId)
+        }
+        ensureConnected { controller ->
+            controller.sendCustomCommand(LunivaSessionCommands.CMD_UPDATE_ACTIVE_MIX_META, args)
+        }
+    }
+
     fun startTimer(durationMinutes: Int, fadeOutEnabled: Boolean) {
         val args = Bundle().apply {
             putInt(LunivaSessionCommands.EXTRA_DURATION_MINUTES, durationMinutes)

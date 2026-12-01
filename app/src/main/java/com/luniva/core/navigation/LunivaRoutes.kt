@@ -4,6 +4,7 @@ object LunivaRoutes {
     const val HOME = "home"
     const val LIBRARY = "library"
     const val LIBRARY_WITH_ARG = "library?category={category}"
+    const val MIX_STUDIO = "mix_studio"
     const val FAVORITES = "favorites"
     const val SETTINGS = "settings"
     const val PREMIUM = "premium"

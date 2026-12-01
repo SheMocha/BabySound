@@ -33,7 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -86,9 +88,13 @@ fun HomeScreen(
     onOpenTimer: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenPremium: () -> Unit = {}
+    onOpenPremium: () -> Unit = {},
+    onOpenMixStudio: () -> Unit = {}
 ) {
     val activeOrDefaultSound = uiState.activeSound ?: uiState.quickPlaySound
+    val activeMixTitle = uiState.activePreset?.let { stringResource(id = it.titleRes) }
+        ?: uiState.activeCustomMix?.name
+        ?: uiState.playback.activeMixName
     val isPlaying = uiState.playback.isPlaying
     val timerState = uiState.playback.timerState
 
@@ -265,13 +271,15 @@ fun HomeScreen(
                                     .background(activeOrDefaultSound.backgroundColor)
                             )
                             Text(
-                                text = if (uiState.activeTrackCount > 1) {
-                                    "${stringResource(id = activeOrDefaultSound.titleRes)} +${uiState.activeTrackCount - 1}"
-                                } else {
-                                    stringResource(id = activeOrDefaultSound.titleRes)
+                                text = when {
+                                    !activeMixTitle.isNullOrBlank() -> activeMixTitle
+                                    uiState.activeTrackCount > 1 -> "${stringResource(id = activeOrDefaultSound.titleRes)} +${uiState.activeTrackCount - 1}"
+                                    else -> stringResource(id = activeOrDefaultSound.titleRes)
                                 },
                                 style = MaterialTheme.typography.titleSmall,
-                                color = LunivaCreamWhite
+                                color = LunivaCreamWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(text = "·", color = LunivaSoftCloud)
                             Text(
@@ -323,13 +331,19 @@ fun HomeScreen(
                     }
                 }
 
-                // 4 Friendly Colorful Shortcut Buttons (Sounds, Favorites, Timer, Settings)
+                // Featured Mix Studio Shortcut + 4 Friendly Colorful Shortcut Buttons
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    HomeMixStudioShortcutCard(
+                        presetCount = uiState.presetMixes.size,
+                        customCount = uiState.customMixes.size,
+                        onClick = onOpenMixStudio
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -481,6 +495,101 @@ private fun HomeShortcutButton(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeMixStudioShortcutCard(
+    presetCount: Int,
+    customCount: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = Color(0xFF5D52D6).copy(alpha = 0.94f),
+        border = BorderStroke(1.5.dp, LunivaWarmYellow.copy(alpha = 0.65f)),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(66.dp)
+            .testTag("home_shortcut_mix_studio")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xFF5D52D6),
+                            Color(0xFF3378C8)
+                        )
+                    )
+                )
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(LunivaWarmYellow),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LibraryMusic,
+                        contentDescription = stringResource(id = R.string.cd_mix_studio),
+                        tint = LunivaNightBlueDeep,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.nav_mix_studio),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = LunivaCreamWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(id = R.string.mix_studio_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LunivaSoftCloud,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(alpha = 0.18f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = LunivaWarmYellow,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "${presetCount + customCount}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LunivaWarmYellow
+                    )
+                }
+            }
         }
     }
 }

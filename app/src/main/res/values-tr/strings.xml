@@ -180,6 +180,65 @@
     <string name="mixer_active_badge">Açık</string>
     <string name="mixer_muted_badge">Kapalı</string>
 
+    <!-- Miks Stüdyosu ve Hazır Miksler -->
+    <string name="nav_mix_studio">Miks Stüdyosu</string>
+    <string name="mix_studio_title">Miks Stüdyosu</string>
+    <string name="mix_studio_subtitle">Hazır uyku karışımları ve kendi ses miksleriniz</string>
+    <string name="mix_studio_tab_ready">Hazır Miksler</string>
+    <string name="mix_studio_tab_my_mixes">Mikslerim</string>
+    <string name="mix_studio_new_mix">Yeni Miks</string>
+    <string name="mix_studio_start_empty">Boş Miks Başlat</string>
+    <string name="mix_studio_start_empty_desc">Temiz bir mikser açın ve sesleri tek tek seçin</string>
+    <string name="mix_studio_use_current">Mevcut Miksi Kaydet</string>
+    <string name="mix_studio_use_current_desc">Mikserinizde şu an yüklü olan sesleri kaydedin</string>
+    <string name="mix_studio_ready_badge">Hazır</string>
+    <string name="mix_studio_custom_badge">Miksim</string>
+    <string name="mix_studio_modified_badge">Düzenlendi</string>
+    <string name="mix_studio_sound_count">%1$d ses</string>
+    <string name="mix_studio_timer_rec">%1$d dk</string>
+    <string name="mix_studio_play">Çal</string>
+    <string name="mix_studio_playing">Çalıyor</string>
+    <string name="mix_studio_edit">Düzenle</string>
+    <string name="mix_studio_more">Diğer</string>
+    <string name="mix_studio_rename">Yeniden Adlandır</string>
+    <string name="mix_studio_duplicate">Çoğalt</string>
+    <string name="mix_studio_delete">Sil</string>
+    <string name="mix_studio_copy_suffix">%1$s (Kopya)</string>
+    <string name="mix_studio_empty_title">Henüz özel miksiniz yok</string>
+    <string name="mix_studio_empty_desc">Bebeğinizin sevdiği sesleri ayrı ses seviyeleriyle harmanlayın ve anında çalmak için buraya kaydedin.</string>
+    <string name="mix_studio_empty_cta">İlk Miksini Oluştur</string>
+    <string name="mix_save_button">Miksi Kaydet</string>
+    <string name="mix_save_as_new_button">Yeni Miks Olarak Kaydet</string>
+    <string name="mix_save_changes_button">Değişiklikleri Kaydet</string>
+    <string name="mix_dialog_save_title">Özel Miksi Kaydet</string>
+    <string name="mix_dialog_edit_title">Özel Miksi Güncelle</string>
+    <string name="mix_dialog_name_label">Miks Adı</string>
+    <string name="mix_dialog_name_placeholder">örn. Kayra Uyku</string>
+    <string name="mix_dialog_timer_label">İsteğe Bağlı Uyku Zamanlayıcısı</string>
+    <string name="mix_dialog_tracks_preview">Dahil Edilen Sesler</string>
+    <string name="mix_dialog_preset_note">Hazır miksler olduğu gibi korunur. Özelleştirdiğiniz karışım yeni bir kişisel miks olarak kaydedilir.</string>
+    <string name="mix_dialog_rename_title">Miksi Yeniden Adlandır</string>
+    <string name="mix_dialog_delete_title">Miks Silinsin mi?</string>
+    <string name="mix_dialog_delete_body">\"%1$s\" Mikslerim listesinden kalıcı olarak silinecektir. Yerleşik sesleriniz ve diğer miksleriniz güvende kalır.</string>
+    <string name="mix_dialog_delete_confirm">Sil</string>
+    <string name="mix_dialog_cancel">Vazgeç</string>
+    <string name="mix_dialog_save">Kaydet</string>
+    <string name="mix_saved_toast">Mikslerim listesine kaydedildi</string>
+
+    <!-- 6 Hazır Miks -->
+    <string name="preset_deep_sleep_title">Derin Uyku</string>
+    <string name="preset_deep_sleep_desc">Derin dinlenme için dengeli gürültü, yumuşak yağmur ve sakin kalp atışı.</string>
+    <string name="preset_cozy_night_title">Huzurlu Gece</string>
+    <string name="preset_cozy_night_desc">Yağmur damlaları, hafif esinti, gece ormanı ve rahatlatıcı kalp atışı.</string>
+    <string name="preset_mothers_womb_title">Anne Karnı</string>
+    <string name="preset_mothers_womb_desc">Tanıdık anne karnı sesi, düzenli kalp atışı ve nazik şşş eşliğinde.</string>
+    <string name="preset_rainy_evening_title">Yağmurlu Akşam</string>
+    <string name="preset_rainy_evening_desc">Doygun yağmur, akşam rüzgarı, derin uğultu ve yumuşak beyaz gürültü.</string>
+    <string name="preset_soft_comfort_title">Yumuşak Teselli</string>
+    <string name="preset_soft_comfort_desc">Nazik şşş, yumuşak nefes, beyaz gürültü ve güven veren kalp ritmi.</string>
+    <string name="preset_nature_dream_title">Doğa Rüyası</string>
+    <string name="preset_nature_dream_desc">Sakin okyanus dalgaları, orman havası, uzak kuş sesleri ve hafif rüzgar.</string>
+
     <!-- Content Descriptions -->
     <string name="cd_back">Geri dön</string>
     <string name="cd_close">Kapat</string>
@@ -200,4 +259,7 @@
     <string name="cd_track_toggle">Kanalı aç veya kapat</string>
     <string name="cd_add_sound">Karışıma yeni ses ekle</string>
     <string name="cd_master_volume">Ana ses kontrolleri</string>
+    <string name="cd_mix_studio">Miks Stüdyosunu aç</string>
+    <string name="cd_mix_more">Diğer miks seçenekleri</string>
+    <string name="cd_mix_save">Miksi kaydet</string>
 </resources>

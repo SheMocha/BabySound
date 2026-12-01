@@ -45,15 +45,17 @@ Luniva is an offline-first, calming baby sleep sounds application built for pare
 
 Navigation is managed via **Jetpack Navigation Compose** with clean top-level routes:
 - `home` — Illustrated Home Screen (default start destination)
+- `mix_studio` — Mix Studio Screen (`Ready Mixes` & `My Mixes` tabs)
 - `library` / `library?category={category}` — Illustrated Sound Library Grid
-- `player/{soundId}` — Full-Screen Illustrated Main Sound Player
+- `player/{soundId}` — Full-Screen Illustrated Multi-Sound Mixer & Player
 - `favorites` — Saved Favorite Sounds Grid
 - `settings` — Minimal Settings & Safe Listening Screen
+- `premium` — Luniva Premium Plans & Google Play Billing Screen
 
 ### Navigation Flow
-- From **Home**, parents can tap the large central **Play** button (immediately plays the last played or default sound and opens the Main Player) or tap one of four large rounded shortcut pills: **Sounds**, **Favorites**, **Timer**, and **Settings**.
-- On **Sound Library**, **Favorites**, and **Settings**, a clean top navigation bar with back/home affordance keeps navigation simple and clutter-free, while the compact **Bottom Mini-Player** floats above the system navigation bar whenever audio is active.
-- On **Main Sound Player**, full-screen color immersion takes over with quick category shortcuts, Previous/Next sound switching, Timer sheet, Volume control, and Favorite star toggle.
+- From **Home**, parents can tap the large central **Play** button (immediately plays the last played or saved mix and opens the Multi-Sound Mixer), tap the featured **Mix Studio** card, or tap one of four large rounded shortcut pills: **Sounds**, **Favorites**, **Timer**, and **Settings**.
+- On **Mix Studio**, **Sound Library**, **Favorites**, and **Settings**, a clean top navigation bar with back affordance keeps navigation simple and clutter-free, while the compact **Bottom Mini-Player** floats above the system navigation bar whenever audio is active.
+- On **Multi-Sound Mixer & Player**, full-screen color immersion takes over with the active mix bar + **Save Mix** button, multi-track volume rack, Timer sheet, Master Volume control, Previous/Next spotlight switching, and Favorite star toggle.
 
 ---
 
@@ -63,7 +65,8 @@ Navigation is managed via **Jetpack Navigation Compose** with clean top-level ro
 - **Luniva Branding:** Friendly rounded wordmark (`Fredoka`) + subtitle at the top.
 - **Large Central Play Button:** Tactile circular golden-yellow Play button (with subtle pulsing moonlight halo when playing) showing the active/last played sound name directly beneath it so returning parents restart playback in one tap.
 - **Recently Played Strip (Phase 2):** Horizontal scrollable row of colorful illustrated sound pills (`home_recent_section` / `home_recent_row`) displayed when the user has playback history. Shows up to 10 deduplicated most-recently-played sounds; tapping any pill immediately starts playback and opens the Main Sound Player.
-- **4 Illustrated Shortcut Buttons:** Rounded, colorful, generous-touch-target shortcuts arranged cleanly below the Play button:
+- **Featured Mix Studio Card + 4 Illustrated Shortcut Buttons:** Rounded, colorful, generous-touch-target shortcuts arranged cleanly below the Play button:
+  - **Mix Studio** (featured full-width card showing total Ready + Custom mix count, opens `MixStudioScreen`)
   1. **Sounds** (opens Sound Library)
   2. **Favorites** (opens Favorites)
   3. **Timer** (opens Sleep Timer sheet directly; shows live remaining countdown when active)
@@ -334,20 +337,23 @@ Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platfor
   - `com.luniva.core.navigation` — `LunivaRoutes`, `LunivaApp`
   - `com.luniva.core.utils` — `AppLanguage`, `LocaleHelper` (cold-start & Activity-safe live Compose localization)
   - `com.luniva.data.models` — `SoundCategory`, `SoundItem` (with `isPremium`), `SoundIllustrationType`
+  - `com.luniva.data.mix` — `MixModels` (`MixTrackVolume`, `PresetMix`, `CustomMix`, `MixTrackSerializer`), `PresetMixCatalog` (6 built-in presets), `CustomMixRepository`
+  - `com.luniva.data.database` — `LunivaDatabase` (Room SQLite), `CustomMixEntity`, `CustomMixDao`
   - `com.luniva.data.repositories` — `SoundCatalogRepository` (AssetManager-verified catalog with Free/Premium access filtering)
-  - `com.luniva.data.preferences` — `LunivaPreferences` (DataStore persistence for favorites, recents, language, timer, fade-out, volume)
-  - `com.luniva.audio.mixer` — `MixerModels`, `MixerConfigSerializer`, `MultiTrackAudioMixer`, `ExoTrackAudioPlayer`, `AndroidAudioFocusCoordinator`
+  - `com.luniva.data.preferences` — `LunivaPreferences` (DataStore persistence for favorites, recents, language, timer, fade-out, volume, active mixer restore)
+  - `com.luniva.audio.mixer` — `MixerModels`, `MixerConfigSerializer`, `MultiTrackAudioMixer` (including atomic `loadMix`), `ExoTrackAudioPlayer`, `AndroidAudioFocusCoordinator`
   - `com.luniva.audio.service` — `LunivaPlaybackService`, `MixerSessionPlayer`, `LunivaPlaybackStateHolder`, `LunivaSessionCommands`
-  - `com.luniva.audio.player` — `LunivaAudioController` (`MediaController` bridge dispatching multi-track mixer commands)
+  - `com.luniva.audio.player` — `LunivaAudioController` (`MediaController` bridge dispatching multi-track mixer & mix-load commands)
   - `com.luniva.audio.timer` — `SleepTimerController`
   - `com.luniva.monetization.config` — `MonetizationConfig` (Play product ID placeholders, AdMob test IDs, guardrails)
   - `com.luniva.monetization.entitlement` — `PremiumEntitlementModels`, `EntitlementResolver`, `PremiumEntitlementManager`
   - `com.luniva.monetization.billing` — `PurchaseVerificationBridge`, `OnDevicePlayBillingVerifier`, `LunivaBillingManager`
   - `com.luniva.monetization.ads` — `AdPlacementPolicy`, `LunivaConsentAndAdManager`, `LunivaAdBanner`
   - `com.luniva.features.illustrations` — `SoundArtworkCanvas` (original animated Compose vector art for all 22 sounds)
-  - `com.luniva.features.home` — `HomeScreen` (night sky, quick Play resuming saved mix, Recently Played strip, 4 shortcuts, subtle PRO badge)
+  - `com.luniva.features.mixstudio` — `MixStudioScreen` (`Ready Mixes` + `My Mixes`), `PresetArtworkCanvas` (6 preset artworks + empty state art), `MixDialogs` (`SaveOrEditMixDialog`, `RenameMixDialog`, `DeleteMixConfirmationDialog`, `CreateNewMixChooserSheet`)
+  - `com.luniva.features.home` — `HomeScreen` (night sky, quick Play resuming saved mix, Recently Played strip, Mix Studio shortcut, 4 shortcuts, subtle PRO badge)
   - `com.luniva.features.library` — `SoundLibraryScreen` (Free/Premium tiles highlighting all active mixer tracks + gated banner)
-  - `com.luniva.features.player` — `SoundPlayerScreen` (Multi-Sound Mixer UI), `MixerSheets` (`SoundPickerSheet`, `TrackSettingsSheet`), `SleepTimerSheet`
+  - `com.luniva.features.player` — `SoundPlayerScreen` (Multi-Sound Mixer UI + Active Mix Header & Save Mix flow), `MixerSheets` (`SoundPickerSheet`, `TrackSettingsSheet`), `SleepTimerSheet`
   - `com.luniva.features.favorites` — `FavoritesScreen` (illustrated grid + `EmptyFavoritesIllustration` + gated banner)
   - `com.luniva.features.premium` — `PremiumScreen` (`PremiumHeroIllustration`, dynamic Play plans, disclosures, legal dialogs)
   - `com.luniva.features.settings` — `SettingsScreen` (live entitlement status, real Restore Purchases, Ad Privacy options, gated banner)
@@ -358,13 +364,60 @@ Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platfor
 ## 14. Asset Requirements
 
 - **Home Sky Illustration:** `res/drawable/img_illustrated_home_sky_*.jpg` (original storybook moon, stars, clouds, hills).
-- **Sound Illustrations:** 22 original, resolution-independent Compose `Canvas` illustrations (`SoundArtworkCanvas.kt`) with gentle animations during playback, plus custom `EmptyFavoritesIllustration` and `PremiumHeroIllustration`.
+- **Sound & Mix Illustrations:** 22 original Compose `Canvas` sound illustrations (`SoundArtworkCanvas.kt`), 6 original Mix Studio preset illustrations + `EmptyMyMixesIllustration` (`PresetArtworkCanvas.kt`), `EmptyFavoritesIllustration`, and `PremiumHeroIllustration`.
 - **Local Audio Assets:** 22 original, royalty-free, seamlessly crossfaded `.wav` files bundled in `app/src/main/assets/sounds/` (16 kHz mono 16-bit PCM, verified at runtime via `AssetManager`).
 - **Fonts:** Bundled `res/font/fredoka.ttf` and `res/font/nunito.ttf`.
 
 ---
 
-## 15. Implementation Phases & Known Limitations
+## 15. Mix Studio — Ready Mixes & Custom Mix Library (Implemented)
+
+### 15.1 Mix Studio Layout (`MixStudioScreen`)
+Accessible from the Home screen's **Mix Studio** card and directly from the Multi-Sound Mixer top rack bar, `MixStudioScreen` preserves Luniva's colorful storybook aesthetic with two clearly separated tabs:
+1. **Ready Mixes (`mix_studio_tab_ready`):** Displays 6 built-in curated bedtime sound blends with original `PresetArtworkCanvas` artwork, localized title & short description, track-volume chips, recommended timer badge, and one-tap **Play** button.
+2. **My Mixes (`mix_studio_tab_my_mixes`):** Displays user-created custom mixes persisted locally in Room SQLite, each showing the user's exact verbatim mix name, sound count, optional timer badge, track chips, **Play**, **Edit**, and a **More** overflow menu (**Rename**, **Duplicate**, **Delete** with confirmation dialog). Empty state shows `EmptyMyMixesIllustration` + **Create Your First Mix** CTA.
+
+### 15.2 Built-In Ready Mixes (`PresetMixCatalog`)
+Every preset references strictly verified `.wav` files bundled in `app/src/main/assets/sounds/` (zero missing audio files):
+| Preset ID | Title (EN / TR) | Tracks & Individual Volumes | Recommended Timer |
+|---|---|---|---|
+| `preset_deep_sleep` | Deep Sleep / Derin Uyku | `white_noise` 55% *(verified broadband noise mapping for Brown Noise)*, `rain` 30%, `heartbeat` 15% | 45 min |
+| `preset_cozy_night` | Cozy Night / Huzurlu Gece | `rain` 45%, `wind` 20%, `forest` 20%, `heartbeat` 15% | 30 min |
+| `preset_mothers_womb` | Mother's Womb / Anne Karnı | `womb_sound` 50%, `heartbeat` 35%, `gentle_shushing` 15% | 30 min |
+| `preset_rainy_evening` | Rainy Evening / Yağmurlu Akşam | `rain` 50%, `wind` 20%, `ocean_waves` 15% *(verified deep rumble mapping for Thunder ambience)*, `white_noise` 15% | 60 min |
+| `preset_soft_comfort` | Soft Comfort / Yumuşak Teselli | `white_noise` 40%, `gentle_shushing` 30%, `soft_breathing` 15%, `heartbeat` 15% | 30 min |
+| `preset_nature_dream` | Nature Dream / Doğa Rüyası | `ocean_waves` 40%, `forest` 30%, `birds` 15%, `wind` 15% | 45 min |
+
+### 15.3 Custom Mix Workflows & Preset Protection
+- **Create Custom Mix:** Parents can either start from an empty mixer (`+ New Mix → Start Empty Mix`), add sounds & adjust independent sliders, then tap **Save Mix**, OR tap **Save Mix** directly from any active multi-sound mixer configuration.
+- **Edit Custom Mix:** Tapping **Edit** on a saved mix loads its exact tracks and volumes into the live Mixer screen so changes are heard in real time. Tapping **Save** presents `SaveOrEditMixDialog` with two clearly separated actions:
+  - **Save Changes** — updates the existing Room record in place (`lastModifiedAtEpochMs` refreshed, original ID preserved).
+  - **Save as New Mix** — writes an independent copy with a new UUID, leaving the original mix untouched.
+- **Modifying a Ready Mix:** Changing tracks or volumes while a built-in preset is active marks `isMixModified = true` in `MixerSnapshot` and offers **Save as New Mix** (recording `presetSourceId`). Built-in `PresetMixCatalog` definitions are strictly immutable and are **never** overwritten.
+- **Duplicate / Rename / Delete:** Duplicating creates an independent UUID record; renaming updates the mix name (and updates the live active mix title if currently playing); deleting always requires explicit user confirmation via `DeleteMixConfirmationDialog`.
+
+### 15.4 Local Room SQLite Persistence (`LunivaDatabase`)
+Custom mixes are stored locally in Android **Room SQLite** (`luniva_app.db`, table `custom_mixes`) via `CustomMixEntity`, `CustomMixDao`, and `CustomMixRepository`:
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `TEXT PRIMARY KEY` | Stable UUID |
+| `name` | `TEXT` | Exact user-entered name (preserved verbatim across language changes) |
+| `createdAtEpochMs` | `INTEGER` | Creation timestamp |
+| `lastModifiedAtEpochMs` | `INTEGER` | Last edit timestamp (used for descending sort order) |
+| `tracksSerialized` | `TEXT` | Lightweight `soundId=0.700;soundId2=0.350` string (no binary audio data, no localized names) |
+| `timerDurationMinutes` | `INTEGER NULL` | Optional saved timer duration (`1..480` min) |
+| `presetSourceId` | `TEXT NULL` | Optional originating `PresetMix.id` |
+
+### 15.5 Atomic Multi-Track Mix Loading (`MultiTrackAudioMixer.loadMix`)
+Selecting any Ready Mix or Custom Mix dispatches `LunivaSessionCommands.ACTION_LOAD_MIX` to `LunivaPlaybackService`, where `MultiTrackAudioMixer.loadMix(...)`:
+1. Stops and releases **every** previously active `ExoTrackAudioPlayer` (zero lingering tracks from a previous mix).
+2. Deduplicates and validates incoming track specs up to `MAX_SIMULTANEOUS_TRACKS (8)`.
+3. Loads exact sound IDs and exact individual volume levels into fresh independent looping players.
+4. Starts all tracks simultaneously under a single centralized `AndroidAudioFocusCoordinator` request and updates `LunivaPlaybackStateHolder`, `LunivaMiniPlayer` title, and Media3 notification metadata.
+
+---
+
+## 16. Implementation Phases & Known Limitations
 
 - **Phase 1 — Core Experience (Completed):** Illustrated theme, typography, 22 sound illustrations + 22 local looping `.wav` assets, Home, Sound Library, Main Player, compact Mini-Player without progress bar, Media3 background playback & timer.
 - **Phase 2 — Favorites, Recently Played, Localization & Settings (Completed):** Star favorites + dedicated `FavoritesScreen`, deduplicated MRU Recently Played (max 10), full English & Turkish localization (`LocaleHelper`), Settings & DataStore persistence.
@@ -375,6 +428,9 @@ Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platfor
   - Media3 `SimpleBasePlayer` (`MixerSessionPlayer`) exposes lock-screen & notification Play/Pause/Stop controls for the complete mix inside foreground `LunivaPlaybackService`.
   - Rebuilt `SoundPlayerScreen` with reference-style Multi-Sound Mixer rack (per-track icon, enable toggle, settings sheet, individual volume slider directly below icon, `+ Add Sound` sheet, Master Volume, large central illustration, synchronized Sleep Timer).
   - Persists mixer track list, individual track volumes, selected track, and master volume in DataStore and restores them on launch **without auto-starting audio**.
+- **Mix Studio — Custom Mixes & Preset Mix Library (Completed in Code — Device Audio & Restart Verification Required):**
+  - Added `MixStudioScreen` with **Ready Mixes** (6 curated localized presets with original illustrations) and **My Mixes** (Room SQLite backed custom mixes).
+  - Implemented Create, Save, Edit (**Save Changes** vs **Save as New Mix**), Rename, Duplicate, and Delete (with confirmation) workflows, plus atomic `MultiTrackAudioMixer.loadMix` switching with zero lingering old players.
 - **Known Limitations:**
   - Maximum simultaneous tracks is capped at `8` (`MultiTrackAudioMixer.MAX_SIMULTANEOUS_TRACKS`) to stay well within Android `AudioTrack` / hardware mixer resource limits across low-end and mid-range devices.
-  - Cloud build sandbox lacks physical audio hardware and Android Emulator/ADB; all mixer orchestration, multi-track isolation, independent/master volume scaling, focus loss/ducking, timer fade-out/stop, and persistence rules are verified via deterministic JVM unit tests, while live audible multi-track output and physical screen-lock playback must be verified on a real Android device.
+  - Cloud build sandbox lacks physical audio hardware and Android Emulator/ADB; all mixer orchestration, preset/custom mix atomic loading, Room entity/repository round-trip CRUD, independent/master volume scaling, focus loss/ducking, timer fade-out/stop, and persistence rules are verified via deterministic JVM unit tests, while live audible multi-track output, physical app cold-restart Room persistence, and lock-screen playback must be verified on a real Android device.

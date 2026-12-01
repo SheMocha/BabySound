@@ -210,7 +210,8 @@ fun LunivaMiniPlayer(
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
-    activeTrackCount: Int = 1
+    activeTrackCount: Int = 1,
+    activeMixLabel: String? = null
 ) {
     Box(
         modifier = modifier
@@ -261,14 +262,14 @@ fun LunivaMiniPlayer(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Current sound name + multi-track count badge ONLY (strictly NO progress bar or timeline)
+                // Current mix or sound name + multi-track count badge ONLY (strictly NO progress bar or timeline)
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = stringResource(id = sound.titleRes),
+                        text = activeMixLabel?.takeIf { it.isNotBlank() } ?: stringResource(id = sound.titleRes),
                         style = MaterialTheme.typography.titleMedium,
                         color = LunivaCreamWhite,
                         maxLines = 1,

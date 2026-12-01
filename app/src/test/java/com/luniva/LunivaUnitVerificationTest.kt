@@ -749,4 +749,397 @@ class LunivaUnitVerificationTest {
         assertEquals(4, freshMixer.activePlayersForTesting().size)
         assertTrue(freshMixer.activePlayersForTesting().values.all { it.isPlaying })
     }
+
+    // ==================== Mix Studio & Custom Mix Verification (Tests A–J) ====================
+
+    private class InMemoryCustomMixDao : com.luniva.data.database.CustomMixDao {
+        private val table = linkedMapOf<String, com.luniva.data.database.CustomMixEntity>()
+        private val flow = kotlinx.coroutines.flow.MutableStateFlow<List<com.luniva.data.database.CustomMixEntity>>(emptyList())
+
+        private fun publish() {
+            flow.value = table.values.sortedByDescending { it.lastModifiedAtEpochMs }
+        }
+
+        override fun observeAll(): kotlinx.coroutines.flow.Flow<List<com.luniva.data.database.CustomMixEntity>> = flow
+
+        override suspend fun getById(id: String): com.luniva.data.database.CustomMixEntity? = table[id]
+
+        override suspend fun upsert(entity: com.luniva.data.database.CustomMixEntity) {
+            table[entity.id] = entity
+            publish()
+        }
+
+        override suspend fun deleteById(id: String) {
+            table.remove(id)
+            publish()
+        }
+
+        fun snapshotRows(): List<com.luniva.data.database.CustomMixEntity> = table.values.toList()
+    }
+
+    @Test
+    fun mixStudioTestA_allSixReadyMixesUseVerifiedAudioFilesAndLoadAtomicallyWithExactVolumes() {
+        val presets = com.luniva.data.mix.PresetMixCatalog.allPresets
+        assertEquals(6, presets.size)
+
+        // Verify EVERY track across all 6 presets maps to an actual existing .wav file in assets/sounds/
+        val soundsDir = File("src/main/assets/sounds")
+        presets.forEach { preset ->
+            assertTrue("Preset ${preset.id} must have >= 2 tracks", preset.tracks.size >= 2)
+            preset.tracks.forEach { track ->
+                val wav = File(soundsDir, "${track.soundId}.wav")
+                assertTrue("Preset ${preset.id} references missing file ${track.soundId}.wav", wav.exists())
+                assertTrue("Preset ${preset.id} volume must be in 0..1", track.volume in 0f..1f)
+            }
+        }
+
+        // Load "Deep Sleep" preset into MultiTrackAudioMixer and verify exact simultaneous playback & volumes
+        val (mixer, _, focus) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+        val deepSleep = com.luniva.data.mix.PresetMixCatalog.getById("preset_deep_sleep")!!
+        mixer.loadMix(
+            tracks = deepSleep.tracks.map {
+                com.luniva.audio.mixer.MixerTrackLoadSpec(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume)
+            },
+            mixId = deepSleep.id,
+            mixName = null,
+            isPreset = true,
+            presetSourceId = deepSleep.id,
+            startImmediately = true
+        )
+
+        val snap = mixer.snapshot.value
+        val players = mixer.activePlayersForTesting()
+        assertTrue(snap.isPlaying)
+        assertTrue(snap.activeMixIsPreset)
+        assertEquals("preset_deep_sleep", snap.activeMixId)
+        assertFalse(snap.isMixModified)
+        assertEquals(3, players.size)
+        assertEquals(1, focus.requestCount)
+        assertEquals(0.55f, players["white_noise"]!!.appliedVolume, 0.001f)
+        assertEquals(0.30f, players["rain"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, players["heartbeat"]!!.appliedVolume, 0.001f)
+        assertTrue(players.values.all { it.isPlaying })
+    }
+
+    @Test
+    fun mixStudioTestB_adjustingOneTrackAfterLoadingPresetLeavesOtherTracksUnchanged() {
+        val (mixer, _, _) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+        val cozyNight = com.luniva.data.mix.PresetMixCatalog.getById("preset_cozy_night")!!
+
+        mixer.loadMix(
+            tracks = cozyNight.tracks.map {
+                com.luniva.audio.mixer.MixerTrackLoadSpec(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume)
+            },
+            mixId = cozyNight.id,
+            mixName = null,
+            isPreset = true,
+            presetSourceId = cozyNight.id,
+            startImmediately = true
+        )
+
+        // Adjust ONLY rain volume from 45% to 82%
+        mixer.setTrackVolume("rain", 0.82f)
+
+        val players = mixer.activePlayersForTesting()
+        assertEquals(0.82f, players["rain"]!!.appliedVolume, 0.001f)
+        assertEquals(0.20f, players["wind"]!!.appliedVolume, 0.001f)
+        assertEquals(0.20f, players["forest"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, players["heartbeat"]!!.appliedVolume, 0.001f)
+    }
+
+    @Test
+    fun mixStudioTestCAndD_createFiveSoundCustomMixPersistsAcrossRestartRoundTrip() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryCustomMixDao()
+        var clockMs = 1_700_000_000_000L
+        val repo1 = com.luniva.data.mix.CustomMixRepository(
+            dao = dao,
+            clock = { clockMs },
+            idGenerator = { "mix_kayra_1" }
+        )
+
+        // Test C: Create a 5-sound custom mix ("Kayra Sleep")
+        val fiveTracks = listOf(
+            com.luniva.data.mix.MixTrackVolume("hair_dryer", 0.70f),
+            com.luniva.data.mix.MixTrackVolume("washing_machine", 0.35f),
+            com.luniva.data.mix.MixTrackVolume("shower", 0.45f),
+            com.luniva.data.mix.MixTrackVolume("forest", 0.25f),
+            com.luniva.data.mix.MixTrackVolume("heartbeat", 0.15f)
+        )
+        val created = repo1.createMix(
+            name = "Kayra Sleep",
+            tracks = fiveTracks,
+            timerDurationMinutes = 45
+        )
+
+        assertEquals("mix_kayra_1", created.id)
+        assertEquals("Kayra Sleep", created.name)
+        assertEquals(5, created.tracks.size)
+        assertEquals(45, created.timerDurationMinutes)
+
+        // Test D: Simulate full app restart by recreating a fresh repository over persisted Room entity rows
+        val persistedRows = dao.snapshotRows()
+        assertEquals(1, persistedRows.size)
+        val freshDao = InMemoryCustomMixDao()
+        persistedRows.forEach { freshDao.upsert(it) }
+        val repoAfterRestart = com.luniva.data.mix.CustomMixRepository(dao = freshDao)
+
+        val restored = repoAfterRestart.getMixById("mix_kayra_1")
+        assertTrue("Saved mix must exist after restart", restored != null)
+        assertEquals("Kayra Sleep", restored!!.name)
+        assertEquals(45, restored.timerDurationMinutes)
+        assertEquals(5, restored.tracks.size)
+        assertEquals(0.70f, restored.tracks[0].volume, 0.001f)
+        assertEquals("hair_dryer", restored.tracks[0].soundId)
+        assertEquals(0.35f, restored.tracks[1].volume, 0.001f)
+        assertEquals("washing_machine", restored.tracks[1].soundId)
+        assertEquals(0.45f, restored.tracks[2].volume, 0.001f)
+        assertEquals("shower", restored.tracks[2].soundId)
+        assertEquals(0.25f, restored.tracks[3].volume, 0.001f)
+        assertEquals("forest", restored.tracks[3].soundId)
+        assertEquals(0.15f, restored.tracks[4].volume, 0.001f)
+        assertEquals("heartbeat", restored.tracks[4].soundId)
+    }
+
+    @Test
+    fun mixStudioTestE_replayingSavedCustomMixRestoresExactFiveTracksAndVolumes() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryCustomMixDao()
+        val repo = com.luniva.data.mix.CustomMixRepository(dao = dao, idGenerator = { "mix_replay_5" })
+        val saved = repo.createMix(
+            name = "Bedtime Blend",
+            tracks = listOf(
+                com.luniva.data.mix.MixTrackVolume("hair_dryer", 0.70f),
+                com.luniva.data.mix.MixTrackVolume("washing_machine", 0.35f),
+                com.luniva.data.mix.MixTrackVolume("shower", 0.45f),
+                com.luniva.data.mix.MixTrackVolume("forest", 0.25f),
+                com.luniva.data.mix.MixTrackVolume("heartbeat", 0.15f)
+            )
+        )
+
+        val (mixer, _, _) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+
+        mixer.loadMix(
+            tracks = saved.tracks.map {
+                com.luniva.audio.mixer.MixerTrackLoadSpec(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume)
+            },
+            mixId = saved.id,
+            mixName = saved.name,
+            isPreset = false,
+            presetSourceId = saved.presetSourceId,
+            startImmediately = true
+        )
+
+        val snap = mixer.snapshot.value
+        val players = mixer.activePlayersForTesting()
+        assertTrue(snap.isPlaying)
+        assertFalse(snap.activeMixIsPreset)
+        assertEquals("Bedtime Blend", snap.activeMixName)
+        assertEquals(5, players.size)
+        assertTrue(players.values.all { it.isPlaying })
+        assertEquals(0.70f, players["hair_dryer"]!!.appliedVolume, 0.001f)
+        assertEquals(0.35f, players["washing_machine"]!!.appliedVolume, 0.001f)
+        assertEquals(0.45f, players["shower"]!!.appliedVolume, 0.001f)
+        assertEquals(0.25f, players["forest"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, players["heartbeat"]!!.appliedVolume, 0.001f)
+    }
+
+    @Test
+    fun mixStudioTestF_editSavedMixUpdatesInPlaceWhileSaveAsNewCreatesIndependentMix() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryCustomMixDao()
+        var now = 1_700_000_000_000L
+        var seq = 0
+        val repo = com.luniva.data.mix.CustomMixRepository(
+            dao = dao,
+            clock = { now },
+            idGenerator = { "mix_${++seq}" }
+        )
+
+        val original = repo.createMix(
+            name = "Night Calm",
+            tracks = listOf(
+                com.luniva.data.mix.MixTrackVolume("rain", 0.50f),
+                com.luniva.data.mix.MixTrackVolume("wind", 0.25f)
+            ),
+            timerDurationMinutes = 30
+        )
+
+        // 1. Save Changes -> updates existing mix ID in place & refreshes lastModifiedAt
+        now += 60_000L
+        val updated = repo.updateMix(
+            existingId = original.id,
+            name = "Night Calm v2",
+            tracks = listOf(
+                com.luniva.data.mix.MixTrackVolume("rain", 0.65f),
+                com.luniva.data.mix.MixTrackVolume("heartbeat", 0.20f),
+                com.luniva.data.mix.MixTrackVolume("forest", 0.30f)
+            ),
+            timerDurationMinutes = 60
+        )!!
+
+        assertEquals(original.id, updated.id)
+        assertEquals(original.createdAtEpochMs, updated.createdAtEpochMs)
+        assertTrue(updated.lastModifiedAtEpochMs > original.lastModifiedAtEpochMs)
+        assertEquals("Night Calm v2", updated.name)
+        assertEquals(3, updated.tracks.size)
+        assertEquals(60, updated.timerDurationMinutes)
+
+        // 2. Save as New Mix -> creates separate UUID record, leaving updated original untouched
+        now += 60_000L
+        val savedAsNew = repo.createMix(
+            name = "Night Calm Deep",
+            tracks = listOf(com.luniva.data.mix.MixTrackVolume("white_noise", 0.80f)),
+            timerDurationMinutes = 90
+        )
+
+        assertTrue(savedAsNew.id != updated.id)
+        assertEquals(2, dao.snapshotRows().size)
+        assertEquals("Night Calm v2", repo.getMixById(updated.id)!!.name)
+        assertEquals("Night Calm Deep", repo.getMixById(savedAsNew.id)!!.name)
+    }
+
+    @Test
+    fun mixStudioTestG_duplicateAndRenameLeavesOriginalMixUnchanged() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryCustomMixDao()
+        var seq = 0
+        val repo = com.luniva.data.mix.CustomMixRepository(
+            dao = dao,
+            idGenerator = { "mix_${++seq}" }
+        )
+
+        val original = repo.createMix(
+            name = "Kayra Sleep",
+            tracks = listOf(
+                com.luniva.data.mix.MixTrackVolume("rain", 0.45f),
+                com.luniva.data.mix.MixTrackVolume("heartbeat", 0.25f)
+            ),
+            timerDurationMinutes = 30
+        )
+
+        val duplicate = repo.duplicateMix(original.id, "Kayra Sleep (Copy)")!!
+        assertTrue(duplicate.id != original.id)
+        assertEquals("Kayra Sleep (Copy)", duplicate.name)
+        assertEquals(original.tracks, duplicate.tracks)
+
+        val renamedDuplicate = repo.renameMix(duplicate.id, "Kayra Nap")!!
+        assertEquals("Kayra Nap", renamedDuplicate.name)
+
+        // Original remains 100% untouched
+        val reloadedOriginal = repo.getMixById(original.id)!!
+        assertEquals("Kayra Sleep", reloadedOriginal.name)
+        assertEquals(original.tracks, reloadedOriginal.tracks)
+        assertEquals(2, dao.snapshotRows().size)
+    }
+
+    @Test
+    fun mixStudioTestH_deleteSpecificCustomMixLeavesOtherMixesIntact() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryCustomMixDao()
+        var seq = 0
+        val repo = com.luniva.data.mix.CustomMixRepository(
+            dao = dao,
+            idGenerator = { "mix_${++seq}" }
+        )
+
+        val mixA = repo.createMix("Mix A", listOf(com.luniva.data.mix.MixTrackVolume("rain", 0.5f)))
+        val mixB = repo.createMix("Mix B", listOf(com.luniva.data.mix.MixTrackVolume("forest", 0.4f)))
+        val mixC = repo.createMix("Mix C", listOf(com.luniva.data.mix.MixTrackVolume("wind", 0.3f)))
+
+        repo.deleteMix(mixB.id)
+
+        assertEquals(2, dao.snapshotRows().size)
+        assertTrue(repo.getMixById(mixB.id) == null)
+        assertEquals("Mix A", repo.getMixById(mixA.id)!!.name)
+        assertEquals("Mix C", repo.getMixById(mixC.id)!!.name)
+    }
+
+    @Test
+    fun mixStudioTestI_modifyingReadyMixMarksModifiedWithoutAlteringBuiltInPreset() = kotlinx.coroutines.runBlocking {
+        val (mixer, _, _) = createTestMixer()
+        val presetBefore = com.luniva.data.mix.PresetMixCatalog.getById("preset_mothers_womb")!!
+        val originalVolumesSnapshot = presetBefore.tracks.map { it.copy() }
+
+        mixer.loadMix(
+            tracks = presetBefore.tracks.map {
+                com.luniva.audio.mixer.MixerTrackLoadSpec(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume)
+            },
+            mixId = presetBefore.id,
+            mixName = null,
+            isPreset = true,
+            presetSourceId = presetBefore.id,
+            startImmediately = true
+        )
+        assertFalse(mixer.snapshot.value.isMixModified)
+
+        // Modify volume and add another sound -> marks mix modified, NEVER alters PresetMixCatalog
+        mixer.setTrackVolume("womb_sound", 0.85f)
+        mixer.addOrActivateTrack("rain", "asset:///sounds/rain.wav", initialVolume = 0.30f)
+
+        assertTrue(mixer.snapshot.value.isMixModified)
+        assertTrue(mixer.snapshot.value.activeMixIsPreset)
+        assertEquals(originalVolumesSnapshot, com.luniva.data.mix.PresetMixCatalog.getById("preset_mothers_womb")!!.tracks)
+
+        // Save customized preset as a new CustomMix recording presetSourceId
+        val dao = InMemoryCustomMixDao()
+        val repo = com.luniva.data.mix.CustomMixRepository(dao = dao, idGenerator = { "mix_from_womb" })
+        val savedCustom = repo.createMix(
+            name = "My Womb Blend",
+            tracks = mixer.snapshot.value.tracks.map { com.luniva.data.mix.MixTrackVolume(it.soundId, it.volume) },
+            presetSourceId = presetBefore.id
+        )
+        assertEquals("preset_mothers_womb", savedCustom.presetSourceId)
+        assertEquals(4, savedCustom.tracks.size)
+        assertEquals(originalVolumesSnapshot, com.luniva.data.mix.PresetMixCatalog.getById("preset_mothers_womb")!!.tracks)
+    }
+
+    @Test
+    fun mixStudioTestJ_switchingBetweenPresetsReleasesAllPreviousPlayersWithZeroDuplicates() {
+        val (mixer, createdPlayers, _) = createTestMixer()
+        mixer.setMasterVolume(1.0f)
+
+        // Load Preset 1: Deep Sleep (white_noise, rain, heartbeat)
+        val preset1 = com.luniva.data.mix.PresetMixCatalog.getById("preset_deep_sleep")!!
+        mixer.loadMix(
+            tracks = preset1.tracks.map {
+                com.luniva.audio.mixer.MixerTrackLoadSpec(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume)
+            },
+            mixId = preset1.id,
+            mixName = null,
+            isPreset = true,
+            presetSourceId = preset1.id,
+            startImmediately = true
+        )
+
+        val preset1Players = createdPlayers.toList()
+        assertEquals(3, preset1Players.size)
+        assertTrue(preset1Players.all { it.isPlaying && !it.isReleased })
+
+        // Switch immediately to Preset 2: Nature Dream (ocean_waves, forest, birds, wind)
+        val preset2 = com.luniva.data.mix.PresetMixCatalog.getById("preset_nature_dream")!!
+        mixer.loadMix(
+            tracks = preset2.tracks.map {
+                com.luniva.audio.mixer.MixerTrackLoadSpec(it.soundId, "asset:///sounds/${it.soundId}.wav", it.volume)
+            },
+            mixId = preset2.id,
+            mixName = null,
+            isPreset = true,
+            presetSourceId = preset2.id,
+            startImmediately = true
+        )
+
+        // EVERY single player from Preset 1 MUST be stopped & released!
+        assertTrue("All Preset 1 players must be released", preset1Players.all { it.isReleased && !it.isPlaying })
+
+        // ONLY Preset 2's 4 tracks exist and are playing with exact volumes & zero duplicates!
+        val activeNow = mixer.activePlayersForTesting()
+        assertEquals(4, activeNow.size)
+        assertEquals(setOf("ocean_waves", "forest", "birds", "wind"), activeNow.keys)
+        assertTrue(activeNow.values.all { it.isPlaying && !it.isReleased })
+        assertEquals(0.40f, activeNow["ocean_waves"]!!.appliedVolume, 0.001f)
+        assertEquals(0.30f, activeNow["forest"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, activeNow["birds"]!!.appliedVolume, 0.001f)
+        assertEquals(0.15f, activeNow["wind"]!!.appliedVolume, 0.001f)
+        assertEquals("preset_nature_dream", mixer.snapshot.value.activeMixId)
+        assertFalse(mixer.snapshot.value.isMixModified)
+    }
 }

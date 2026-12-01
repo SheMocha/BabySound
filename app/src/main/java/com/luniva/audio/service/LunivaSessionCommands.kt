@@ -21,6 +21,8 @@ object LunivaSessionCommands {
     const val ACTION_PLAY_ALL = "com.luniva.audio.ACTION_PLAY_ALL"
     const val ACTION_PAUSE_ALL = "com.luniva.audio.ACTION_PAUSE_ALL"
     const val ACTION_STOP_SESSION = "com.luniva.audio.ACTION_STOP_SESSION"
+    const val ACTION_LOAD_MIX = "com.luniva.audio.ACTION_LOAD_MIX"
+    const val ACTION_UPDATE_ACTIVE_MIX_META = "com.luniva.audio.ACTION_UPDATE_ACTIVE_MIX_META"
 
     // Extras
     const val EXTRA_DURATION_MINUTES = "extra_duration_minutes"
@@ -32,6 +34,11 @@ object LunivaSessionCommands {
     const val EXTRA_ENABLED = "extra_enabled"
     const val EXTRA_SELECT_TRACK = "extra_select_track"
     const val EXTRA_START_IMMEDIATELY = "extra_start_immediately"
+    const val EXTRA_MIX_TRACKS_SERIALIZED = "extra_mix_tracks_serialized"
+    const val EXTRA_MIX_ID = "extra_mix_id"
+    const val EXTRA_MIX_NAME = "extra_mix_name"
+    const val EXTRA_MIX_IS_PRESET = "extra_mix_is_preset"
+    const val EXTRA_MIX_PRESET_SOURCE_ID = "extra_mix_preset_source_id"
 
     // Pre-built SessionCommands
     val CMD_START_TIMER = SessionCommand(ACTION_START_TIMER, Bundle.EMPTY)
@@ -49,6 +56,8 @@ object LunivaSessionCommands {
     val CMD_PLAY_ALL = SessionCommand(ACTION_PLAY_ALL, Bundle.EMPTY)
     val CMD_PAUSE_ALL = SessionCommand(ACTION_PAUSE_ALL, Bundle.EMPTY)
     val CMD_STOP_SESSION = SessionCommand(ACTION_STOP_SESSION, Bundle.EMPTY)
+    val CMD_LOAD_MIX = SessionCommand(ACTION_LOAD_MIX, Bundle.EMPTY)
+    val CMD_UPDATE_ACTIVE_MIX_META = SessionCommand(ACTION_UPDATE_ACTIVE_MIX_META, Bundle.EMPTY)
 
     val ALL_CUSTOM_COMMANDS: List<SessionCommand> = listOf(
         CMD_START_TIMER,
@@ -64,6 +73,8 @@ object LunivaSessionCommands {
         CMD_SET_MASTER_VOLUME,
         CMD_PLAY_ALL,
         CMD_PAUSE_ALL,
-        CMD_STOP_SESSION
+        CMD_STOP_SESSION,
+        CMD_LOAD_MIX,
+        CMD_UPDATE_ACTIVE_MIX_META
     )
 }

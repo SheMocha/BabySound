@@ -113,9 +113,9 @@ dependencies {
   implementation(libs.play.billing.ktx)
   implementation(libs.play.services.ads)
   implementation(libs.user.messaging.platform)
-  // Room dependencies reserved for Milestone 2 (presets & extended persistence):
-  // implementation(libs.androidx.room.ktx)
-  // implementation(libs.androidx.room.runtime)
+  // Local Room SQLite database for Custom Mix persistence
+  implementation(libs.androidx.room.ktx)
+  implementation(libs.androidx.room.runtime)
   // implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
@@ -146,6 +146,6 @@ dependencies {
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
-  // "ksp"(libs.androidx.room.compiler)
+  "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }

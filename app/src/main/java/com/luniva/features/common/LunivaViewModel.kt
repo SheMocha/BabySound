@@ -10,6 +10,11 @@ import com.luniva.audio.player.LunivaAudioController
 import com.luniva.audio.service.LunivaPlaybackStateHolder
 import com.luniva.audio.service.PlaybackUiState
 import com.luniva.core.utils.AppLanguage
+import com.luniva.data.mix.CustomMix
+import com.luniva.data.mix.CustomMixRepository
+import com.luniva.data.mix.MixTrackVolume
+import com.luniva.data.mix.PresetMix
+import com.luniva.data.mix.PresetMixCatalog
 import com.luniva.data.models.SoundCategory
 import com.luniva.data.models.SoundItem
 import com.luniva.data.preferences.LunivaPreferences
@@ -46,6 +51,8 @@ data class LunivaUiState(
     val favoriteSounds: List<SoundItem> = emptyList(),
     val favoriteIds: Set<String> = emptySet(),
     val mixerTracks: List<MixerTrackUiModel> = emptyList(),
+    val presetMixes: List<PresetMix> = PresetMixCatalog.allPresets,
+    val customMixes: List<CustomMix> = emptyList(),
     val quickPlaySound: SoundItem? = null,
     val activeSound: SoundItem? = null,
     val playback: PlaybackUiState = PlaybackUiState(),
@@ -68,29 +75,52 @@ data class LunivaUiState(
 
     val canAddMoreTracks: Boolean
         get() = mixerTracks.size < MultiTrackAudioMixer.MAX_SIMULTANEOUS_TRACKS
+
+    val activePreset: PresetMix?
+        get() = if (playback.activeMixIsPreset) {
+            PresetMixCatalog.getById(playback.activeMixId)
+        } else {
+            null
+        }
+
+    val activeCustomMix: CustomMix?
+        get() = if (!playback.activeMixIsPreset && playback.activeMixId != null) {
+            customMixes.firstOrNull { it.id == playback.activeMixId }
+        } else {
+            null
+        }
 }
 
 class LunivaViewModel(
     private val catalog: SoundCatalogRepository,
     private val preferences: LunivaPreferences,
+    private val customMixRepository: CustomMixRepository,
     private val audioController: LunivaAudioController,
     private val entitlementManager: PremiumEntitlementManager,
     private val billingManager: LunivaBillingManager,
     private val consentAndAdManager: LunivaConsentAndAdManager
 ) : ViewModel() {
 
-    val uiState: StateFlow<LunivaUiState> = combine(
+    private val preferencesAndMixesFlow = combine(
         preferences.preferencesFlow,
+        customMixRepository.customMixes
+    ) { prefs: UserPreferencesData, customMixes: List<CustomMix> ->
+        prefs to customMixes
+    }
+
+    val uiState: StateFlow<LunivaUiState> = combine(
+        preferencesAndMixesFlow,
         LunivaPlaybackStateHolder.state,
         entitlementManager.entitlementState,
         billingManager.billingState,
         consentAndAdManager.state
-    ) { prefs: UserPreferencesData,
+    ) { prefsAndMixes: Pair<UserPreferencesData, List<CustomMix>>,
         playback: PlaybackUiState,
         entitlement: PremiumEntitlementState,
         billing: BillingUiState,
         ads: ConsentAndAdsUiState ->
 
+        val (prefs, customMixes) = prefsAndMixes
         val all = catalog.allSounds
         val hasPremium = entitlement.isPremium
         val lastPlayed = catalog.getById(prefs.lastPlayedSoundId)
@@ -137,6 +167,8 @@ class LunivaViewModel(
             favoriteSounds = favorites,
             favoriteIds = prefs.favoriteSoundIds,
             mixerTracks = resolvedMixerTracks,
+            presetMixes = PresetMixCatalog.allPresets,
+            customMixes = customMixes,
             quickPlaySound = quickPlay,
             activeSound = activeSound,
             playback = playback,
@@ -153,6 +185,7 @@ class LunivaViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = LunivaUiState(
             allSounds = catalog.allSounds,
+            presetMixes = PresetMixCatalog.allPresets,
             quickPlaySound = catalog.getDefaultSound()
         )
     )
@@ -367,6 +400,176 @@ class LunivaViewModel(
         }
     }
 
+    // ==================== Mix Studio & Custom Mix Actions ====================
+
+    /**
+     * Loads a built-in Ready Mix atomically into the multi-track audio mixer, stopping and
+     * releasing any previously playing tracks so zero old sounds remain active.
+     */
+    fun playPresetMix(preset: PresetMix, applyRecommendedTimer: Boolean = false): String {
+        audioController.loadMix(
+            tracks = preset.tracks,
+            mixId = preset.id,
+            mixName = null,
+            isPreset = true,
+            presetSourceId = preset.id,
+            startImmediately = true
+        )
+        if (applyRecommendedTimer && preset.recommendedTimerMinutes != null && preset.recommendedTimerMinutes > 0) {
+            startTimer(preset.recommendedTimerMinutes)
+        }
+        val primarySoundId = preset.tracks.firstOrNull()?.soundId ?: catalog.getDefaultSound().id
+        viewModelScope.launch {
+            preferences.recordSoundPlayed(primarySoundId)
+        }
+        return primarySoundId
+    }
+
+    /**
+     * Loads a saved user Custom Mix atomically with its exact tracks and individual volume levels.
+     */
+    fun playCustomMix(mix: CustomMix, applyConfiguredTimer: Boolean = true): String {
+        audioController.loadMix(
+            tracks = mix.tracks,
+            mixId = mix.id,
+            mixName = mix.name,
+            isPreset = false,
+            presetSourceId = mix.presetSourceId,
+            startImmediately = true
+        )
+        if (applyConfiguredTimer && mix.timerDurationMinutes != null && mix.timerDurationMinutes > 0) {
+            startTimer(mix.timerDurationMinutes)
+        }
+        val primarySoundId = mix.tracks.firstOrNull()?.soundId ?: catalog.getDefaultSound().id
+        viewModelScope.launch {
+            preferences.recordSoundPlayed(primarySoundId)
+        }
+        return primarySoundId
+    }
+
+    /**
+     * Loads a saved Custom Mix into the live mixer screen for interactive editing.
+     */
+    fun openCustomMixForEdit(mix: CustomMix): String {
+        audioController.loadMix(
+            tracks = mix.tracks,
+            mixId = mix.id,
+            mixName = mix.name,
+            isPreset = false,
+            presetSourceId = mix.presetSourceId,
+            startImmediately = true
+        )
+        return mix.tracks.firstOrNull()?.soundId ?: catalog.getDefaultSound().id
+    }
+
+    /**
+     * Clears the mixer so the user can build a brand new mix from scratch.
+     */
+    fun startEmptyCustomMix() {
+        audioController.startEmptyMix()
+    }
+
+    /**
+     * Saves the current mixer tracks & individual volumes as a brand new Custom Mix in Room.
+     * Built-in presets are NEVER modified; when saving from a preset, [presetSourceId] is recorded.
+     */
+    fun saveCurrentMixAsNew(
+        name: String,
+        timerDurationMinutes: Int?
+    ) {
+        val state = uiState.value
+        val tracksToSave = extractSavableTracks(state.mixerTracks)
+        if (tracksToSave.isEmpty()) return
+
+        val sourcePresetId = state.playback.activeMixPresetSourceId
+            ?: state.playback.activeMixId.takeIf { state.playback.activeMixIsPreset }
+
+        viewModelScope.launch {
+            val saved = customMixRepository.createMix(
+                name = name,
+                tracks = tracksToSave,
+                timerDurationMinutes = timerDurationMinutes,
+                presetSourceId = sourcePresetId
+            )
+            audioController.updateActiveMixMetadata(
+                mixId = saved.id,
+                mixName = saved.name,
+                isPreset = false,
+                presetSourceId = saved.presetSourceId
+            )
+        }
+    }
+
+    /**
+     * Updates an existing saved Custom Mix in Room in-place without stopping live playback.
+     */
+    fun saveChangesToActiveCustomMix(
+        existingId: String,
+        name: String,
+        timerDurationMinutes: Int?
+    ) {
+        val state = uiState.value
+        val tracksToSave = extractSavableTracks(state.mixerTracks)
+        if (tracksToSave.isEmpty()) return
+
+        viewModelScope.launch {
+            val updated = customMixRepository.updateMix(
+                existingId = existingId,
+                name = name,
+                tracks = tracksToSave,
+                timerDurationMinutes = timerDurationMinutes
+            )
+            if (updated != null) {
+                audioController.updateActiveMixMetadata(
+                    mixId = updated.id,
+                    mixName = updated.name,
+                    isPreset = false,
+                    presetSourceId = updated.presetSourceId
+                )
+            }
+        }
+    }
+
+    fun renameCustomMix(id: String, newName: String) {
+        viewModelScope.launch {
+            val updated = customMixRepository.renameMix(id, newName)
+            if (updated != null && uiState.value.playback.activeMixId == id && !uiState.value.playback.activeMixIsPreset) {
+                audioController.updateActiveMixMetadata(
+                    mixId = updated.id,
+                    mixName = updated.name,
+                    isPreset = false,
+                    presetSourceId = updated.presetSourceId
+                )
+            }
+        }
+    }
+
+    fun duplicateCustomMix(id: String, copyName: String) {
+        viewModelScope.launch {
+            customMixRepository.duplicateMix(id, copyName)
+        }
+    }
+
+    fun deleteCustomMix(id: String) {
+        viewModelScope.launch {
+            customMixRepository.deleteMix(id)
+            if (uiState.value.playback.activeMixId == id && !uiState.value.playback.activeMixIsPreset) {
+                audioController.updateActiveMixMetadata(
+                    mixId = null,
+                    mixName = null,
+                    isPreset = false,
+                    presetSourceId = null
+                )
+            }
+        }
+    }
+
+    private fun extractSavableTracks(mixerTracks: List<MixerTrackUiModel>): List<MixTrackVolume> {
+        val enabled = mixerTracks.filter { it.isEnabled }
+        val source = if (enabled.isNotEmpty()) enabled else mixerTracks
+        return source.map { MixTrackVolume(soundId = it.sound.id, volume = it.volume) }
+    }
+
     // ==================== Phase 3: Billing & Ads Actions ====================
 
     fun launchPurchase(activity: Activity, product: StoreProductUiModel) {
@@ -407,6 +610,7 @@ class LunivaViewModel(
                     return LunivaViewModel(
                         catalog = container.catalogRepository,
                         preferences = container.preferences,
+                        customMixRepository = container.customMixRepository,
                         audioController = container.audioController,
                         entitlementManager = container.entitlementManager,
                         billingManager = container.billingManager,

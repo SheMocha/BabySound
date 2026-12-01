@@ -22,9 +22,12 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.luniva.audio.mixer.AndroidAudioFocusCoordinator
 import com.luniva.audio.mixer.ExoTrackAudioPlayer
 import com.luniva.audio.mixer.MixerSnapshot
+import com.luniva.audio.mixer.MixerTrackLoadSpec
 import com.luniva.audio.mixer.MultiTrackAudioMixer
 import com.luniva.audio.timer.SleepTimerController
 import com.luniva.core.utils.LocaleHelper
+import com.luniva.data.mix.MixTrackSerializer
+import com.luniva.data.mix.PresetMixCatalog
 import com.luniva.data.preferences.LunivaPreferences
 import com.luniva.data.repositories.SoundCatalogRepository
 import kotlinx.coroutines.CoroutineScope
@@ -265,6 +268,16 @@ class LunivaPlaybackService : MediaSessionService() {
 
     private fun resolveNotificationTitle(snapshot: MixerSnapshot): String {
         val ctx = localizedContext()
+        if (snapshot.activeMixIsPreset && !snapshot.activeMixId.isNullOrBlank()) {
+            val preset = PresetMixCatalog.getById(snapshot.activeMixId)
+            if (preset != null) {
+                return ctx.getString(preset.titleRes)
+            }
+        }
+        if (!snapshot.activeMixIsPreset && !snapshot.activeMixName.isNullOrBlank()) {
+            return snapshot.activeMixName
+        }
+
         val enabled = snapshot.activeTracks
         val primaryId = snapshot.selectedSoundId
             ?.takeIf { id -> enabled.any { it.soundId == id } }
@@ -413,6 +426,56 @@ class LunivaPlaybackService : MediaSessionService() {
 
                 LunivaSessionCommands.ACTION_STOP_SESSION -> {
                     stopCompleteSession()
+                }
+
+                LunivaSessionCommands.ACTION_LOAD_MIX -> {
+                    val serializedTracks = args.getString(LunivaSessionCommands.EXTRA_MIX_TRACKS_SERIALIZED).orEmpty()
+                    val mixId = args.getString(LunivaSessionCommands.EXTRA_MIX_ID)
+                    val mixName = args.getString(LunivaSessionCommands.EXTRA_MIX_NAME)
+                    val isPreset = args.getBoolean(LunivaSessionCommands.EXTRA_MIX_IS_PRESET, false)
+                    val presetSourceId = args.getString(LunivaSessionCommands.EXTRA_MIX_PRESET_SOURCE_ID)
+                    val startImmediately = args.getBoolean(LunivaSessionCommands.EXTRA_START_IMMEDIATELY, true)
+
+                    val resolvedSpecs = MixTrackSerializer.parse(serializedTracks).mapNotNull { entry ->
+                        val sound = catalogRepository.getById(entry.soundId)
+                            ?.takeIf { it.isPlayableNow } ?: return@mapNotNull null
+                        MixerTrackLoadSpec(
+                            soundId = sound.id,
+                            assetUri = sound.assetUriString,
+                            volume = entry.volume
+                        )
+                    }
+
+                    isSessionActive = resolvedSpecs.isNotEmpty() && startImmediately
+                    mixer.loadMix(
+                        tracks = resolvedSpecs,
+                        mixId = mixId,
+                        mixName = mixName,
+                        isPreset = isPreset,
+                        presetSourceId = presetSourceId,
+                        startImmediately = startImmediately
+                    )
+
+                    val firstSoundId = resolvedSpecs.firstOrNull()?.soundId
+                    if (firstSoundId != null) {
+                        serviceScope.launch {
+                            preferences.recordSoundPlayed(firstSoundId)
+                        }
+                    }
+                }
+
+                LunivaSessionCommands.ACTION_UPDATE_ACTIVE_MIX_META -> {
+                    val mixId = args.getString(LunivaSessionCommands.EXTRA_MIX_ID)
+                    val mixName = args.getString(LunivaSessionCommands.EXTRA_MIX_NAME)
+                    val isPreset = args.getBoolean(LunivaSessionCommands.EXTRA_MIX_IS_PRESET, false)
+                    val presetSourceId = args.getString(LunivaSessionCommands.EXTRA_MIX_PRESET_SOURCE_ID)
+                    mixer.updateActiveMixMetadata(
+                        mixId = mixId,
+                        mixName = mixName,
+                        isPreset = isPreset,
+                        presetSourceId = presetSourceId,
+                        markUnmodified = true
+                    )
                 }
 
                 LunivaSessionCommands.ACTION_START_TIMER -> {

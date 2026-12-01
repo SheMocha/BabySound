@@ -47,10 +47,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Star
@@ -92,6 +95,7 @@ import com.luniva.data.models.SoundItem
 import com.luniva.features.common.LunivaUiState
 import com.luniva.features.common.MixerTrackUiModel
 import com.luniva.features.illustrations.SoundArtworkCanvas
+import com.luniva.features.mixstudio.SaveOrEditMixDialog
 import kotlin.math.roundToInt
 
 /**
@@ -124,7 +128,10 @@ fun SoundPlayerScreen(
     onRemoveTrack: (String) -> Unit,
     onAddSoundToMix: (SoundItem) -> Unit,
     onReplaceTrack: (String, SoundItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSaveAsNewMix: (name: String, timerMinutes: Int?) -> Unit = { _, _ -> },
+    onSaveChangesToCustomMix: (existingId: String, name: String, timerMinutes: Int?) -> Unit = { _, _, _ -> },
+    onOpenMixStudio: () -> Unit = {}
 ) {
     val isMixPlaying = uiState.playback.isPlaying
     val isFavorite = uiState.favoriteIds.contains(sound.id)
@@ -137,6 +144,16 @@ fun SoundPlayerScreen(
     var replaceTargetSoundId by remember { mutableStateOf<String?>(null) }
     var settingsTargetSoundId by remember { mutableStateOf<String?>(null) }
     var showTopMasterVolumeBar by remember { mutableStateOf(false) }
+    var showSaveMixDialog by remember { mutableStateOf(false) }
+
+    val activePreset = uiState.activePreset
+    val activeCustomMix = uiState.activeCustomMix
+    val activeMixTitle = when {
+        activePreset != null -> stringResource(id = activePreset.titleRes)
+        activeCustomMix != null -> activeCustomMix.name
+        !uiState.playback.activeMixName.isNullOrBlank() -> uiState.playback.activeMixName
+        else -> null
+    }
 
     val settingsTrack = remember(settingsTargetSoundId, mixerTracks) {
         mixerTracks.firstOrNull { it.sound.id == settingsTargetSoundId }
@@ -345,13 +362,14 @@ fun SoundPlayerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.GraphicEq,
@@ -360,24 +378,100 @@ fun SoundPlayerScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = stringResource(id = R.string.mixer_mix_title),
+                            text = activeMixTitle ?: stringResource(id = R.string.mixer_mix_title),
                             style = MaterialTheme.typography.titleSmall,
-                            color = LunivaCreamWhite
+                            color = LunivaCreamWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .testTag("mixer_active_mix_title")
                         )
+                        if (activeMixTitle != null && uiState.playback.isMixModified) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = LunivaWarmYellow.copy(alpha = 0.24f)
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.mix_studio_modified_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LunivaWarmYellow,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.mixer_active_count, uiState.activeTrackCount),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LunivaWarmYellow,
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        .testTag("mixer_active_count_badge")
+                                )
+                            }
+                        }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White.copy(alpha = 0.20f)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = stringResource(id = R.string.mixer_active_count, uiState.activeTrackCount),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = LunivaWarmYellow,
+                        if (mixerTracks.isNotEmpty()) {
+                            val saveLabelRes = when {
+                                activeCustomMix != null -> R.string.mix_dialog_save
+                                uiState.playback.activeMixIsPreset && uiState.playback.isMixModified -> R.string.mix_save_as_new_button
+                                else -> R.string.mix_save_button
+                            }
+                            Surface(
+                                onClick = { showSaveMixDialog = true },
+                                shape = RoundedCornerShape(16.dp),
+                                color = LunivaWarmYellow,
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .testTag("mixer_save_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (activeCustomMix != null) Icons.Rounded.Save else Icons.Rounded.BookmarkAdd,
+                                        contentDescription = stringResource(id = R.string.cd_mix_save),
+                                        tint = LunivaNightBlueDeep,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(id = saveLabelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = LunivaNightBlueDeep,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            onClick = onOpenMixStudio,
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.22f),
                             modifier = Modifier
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                                .testTag("mixer_active_count_badge")
-                        )
+                                .size(36.dp)
+                                .testTag("mixer_open_studio_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LibraryMusic,
+                                    contentDescription = stringResource(id = R.string.cd_mix_studio),
+                                    tint = LunivaCreamWhite,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -615,6 +709,21 @@ fun SoundPlayerScreen(
             onReplaceRequested = { replaceTargetSoundId = settingsTrack.sound.id },
             onRemoveTrack = { onRemoveTrack(settingsTrack.sound.id) },
             onDismiss = { settingsTargetSoundId = null }
+        )
+    }
+
+    // Save / Update Custom Mix Dialog
+    if (showSaveMixDialog && mixerTracks.isNotEmpty()) {
+        SaveOrEditMixDialog(
+            currentTracks = mixerTracks,
+            editingCustomMix = activeCustomMix,
+            isFromPreset = uiState.playback.activeMixIsPreset,
+            initialSuggestedName = activeMixTitle.orEmpty(),
+            initialTimerMinutes = (timerState.totalDurationMs / 60_000L).toInt().takeIf { it > 0 }
+                ?: activePreset?.recommendedTimerMinutes,
+            onSaveAsNew = onSaveAsNewMix,
+            onSaveChanges = onSaveChangesToCustomMix,
+            onDismiss = { showSaveMixDialog = false }
         )
     }
 }

@@ -52,6 +52,12 @@ class MultiTrackAudioMixer(
     private var hasAudioFocus: Boolean = false
     private var errorMessage: String? = null
 
+    private var activeMixId: String? = null
+    private var activeMixName: String? = null
+    private var activeMixIsPreset: Boolean = false
+    private var activeMixPresetSourceId: String? = null
+    private var isMixModified: Boolean = false
+
     private val _snapshot = MutableStateFlow(MixerSnapshot())
     val snapshot: StateFlow<MixerSnapshot> = _snapshot.asStateFlow()
 
@@ -77,6 +83,85 @@ class MultiTrackAudioMixer(
                 )
             }
             selectedSoundId = selectedId?.takeIf { slots.containsKey(it) } ?: slots.keys.firstOrNull()
+            publishSnapshotLocked()
+        }
+    }
+
+    /**
+     * Atomically replaces the current mix with [tracks] (e.g. from a Ready Mix preset, a saved
+     * Custom Mix, or an empty studio session).
+     *
+     * Strictly releases ALL previous track players first so old sounds NEVER keep playing in the
+     * background, prevents duplicate players, applies exact per-track volumes, and starts all
+     * tracks simultaneously if [startImmediately] is true.
+     */
+    fun loadMix(
+        tracks: List<MixerTrackLoadSpec>,
+        mixId: String? = null,
+        mixName: String? = null,
+        isPreset: Boolean = false,
+        presetSourceId: String? = null,
+        startImmediately: Boolean = true
+    ) {
+        synchronized(lock) {
+            // 1. Cleanly stop & release every previously running player
+            slots.values.forEach { slot ->
+                slot.player?.release()
+                slot.player = null
+            }
+            slots.clear()
+
+            // 2. Populate new mix slots without duplicates
+            tracks.distinctBy { it.soundId }.take(MAX_SIMULTANEOUS_TRACKS).forEach { spec ->
+                slots[spec.soundId] = TrackSlot(
+                    soundId = spec.soundId,
+                    assetUri = spec.assetUri,
+                    volume = spec.volume.coerceIn(0f, 1f),
+                    isEnabled = true,
+                    player = null
+                )
+            }
+
+            selectedSoundId = slots.keys.firstOrNull()
+            fadeMultiplier = 1.0f
+            activeMixId = mixId
+            activeMixName = mixName
+            activeMixIsPreset = isPreset
+            activeMixPresetSourceId = presetSourceId
+            isMixModified = false
+            resumeOnFocusGain = false
+            errorMessage = null
+
+            if (slots.isEmpty() || !startImmediately) {
+                isPlaying = false
+                abandonFocusLocked()
+            } else {
+                isPlaying = true
+                syncPlayersLocked()
+            }
+            publishSnapshotLocked()
+        }
+    }
+
+    /**
+     * Updates the active mix identity (e.g. after saving a new mix, saving changes, renaming,
+     * or deleting the active mix) WITHOUT interrupting playing audio.
+     */
+    fun updateActiveMixMetadata(
+        mixId: String?,
+        mixName: String?,
+        isPreset: Boolean,
+        presetSourceId: String?,
+        markUnmodified: Boolean = true
+    ) {
+        synchronized(lock) {
+            activeMixId = mixId
+            activeMixName = mixName
+            activeMixIsPreset = isPreset
+            activeMixPresetSourceId = presetSourceId
+            if (markUnmodified) {
+                isMixModified = false
+            }
             publishSnapshotLocked()
         }
     }
@@ -124,6 +209,7 @@ class MultiTrackAudioMixer(
                 isEnabled = true,
                 player = null
             )
+            if (activeMixId != null) isMixModified = true
             if (selectTrack) selectedSoundId = soundId
             if (startImmediately) {
                 isPlaying = true
@@ -168,6 +254,7 @@ class MultiTrackAudioMixer(
             }
             slots.clear()
             slots.putAll(ordered)
+            if (activeMixId != null) isMixModified = true
             if (selectedSoundId == oldSoundId) {
                 selectedSoundId = newSoundId
             }
@@ -184,6 +271,7 @@ class MultiTrackAudioMixer(
         synchronized(lock) {
             val slot = slots[soundId] ?: return
             slot.isEnabled = enabled
+            if (activeMixId != null) isMixModified = true
             if (!enabled) {
                 slot.player?.release()
                 slot.player = null
@@ -209,6 +297,7 @@ class MultiTrackAudioMixer(
             val slot = slots[soundId] ?: return
             val newEnabled = !slot.isEnabled
             slot.isEnabled = newEnabled
+            if (activeMixId != null) isMixModified = true
             if (!newEnabled) {
                 slot.player?.release()
                 slot.player = null
@@ -233,6 +322,7 @@ class MultiTrackAudioMixer(
             val removed = slots.remove(soundId) ?: return
             removed.player?.release()
             removed.player = null
+            if (activeMixId != null) isMixModified = true
 
             if (selectedSoundId == soundId) {
                 selectedSoundId = slots.values.firstOrNull { it.isEnabled }?.soundId
@@ -267,6 +357,9 @@ class MultiTrackAudioMixer(
         synchronized(lock) {
             val slot = slots[soundId] ?: return
             val clamped = volume.coerceIn(0f, 1f)
+            if (slot.volume != clamped && activeMixId != null) {
+                isMixModified = true
+            }
             slot.volume = clamped
             slot.player?.setVolume(computeEffectiveVolumeLocked(slot))
             publishSnapshotLocked()
@@ -503,7 +596,12 @@ class MultiTrackAudioMixer(
             fadeMultiplier = fadeMultiplier,
             duckMultiplier = duckMultiplier,
             isPlaying = isPlaying && trackStates.any { it.isEnabled },
-            errorMessage = errorMessage
+            errorMessage = errorMessage,
+            activeMixId = activeMixId,
+            activeMixName = activeMixName,
+            activeMixIsPreset = activeMixIsPreset,
+            activeMixPresetSourceId = activeMixPresetSourceId,
+            isMixModified = isMixModified
         )
         _snapshot.value = snap
         onStateChanged(snap)

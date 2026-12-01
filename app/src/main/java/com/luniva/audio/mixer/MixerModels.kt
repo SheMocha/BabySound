@@ -12,6 +12,15 @@ data class MixerTrackState(
 )
 
 /**
+ * Input specification used when atomically loading a Preset Mix or Custom Mix into [MultiTrackAudioMixer].
+ */
+data class MixerTrackLoadSpec(
+    val soundId: String,
+    val assetUri: String,
+    val volume: Float
+)
+
+/**
  * Immutable snapshot of the complete multi-track mixer state.
  */
 data class MixerSnapshot(
@@ -21,7 +30,12 @@ data class MixerSnapshot(
     val fadeMultiplier: Float = 1.0f,
     val duckMultiplier: Float = 1.0f,
     val isPlaying: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val activeMixId: String? = null,
+    val activeMixName: String? = null,
+    val activeMixIsPreset: Boolean = false,
+    val activeMixPresetSourceId: String? = null,
+    val isMixModified: Boolean = false
 ) {
     val activeTracks: List<MixerTrackState>
         get() = tracks.filter { it.isEnabled }

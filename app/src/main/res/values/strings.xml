@@ -180,6 +180,65 @@
     <string name="mixer_active_badge">On</string>
     <string name="mixer_muted_badge">Off</string>
 
+    <!-- Mix Studio & Ready Mix Presets -->
+    <string name="nav_mix_studio">Mix Studio</string>
+    <string name="mix_studio_title">Mix Studio</string>
+    <string name="mix_studio_subtitle">Ready-made bedtime mixes &amp; your own sound blends</string>
+    <string name="mix_studio_tab_ready">Ready Mixes</string>
+    <string name="mix_studio_tab_my_mixes">My Mixes</string>
+    <string name="mix_studio_new_mix">New Mix</string>
+    <string name="mix_studio_start_empty">Start Empty Mix</string>
+    <string name="mix_studio_start_empty_desc">Open a fresh mixer and pick sounds one by one</string>
+    <string name="mix_studio_use_current">Save Current Mix</string>
+    <string name="mix_studio_use_current_desc">Save the sounds currently loaded in your mixer</string>
+    <string name="mix_studio_ready_badge">Preset</string>
+    <string name="mix_studio_custom_badge">My Mix</string>
+    <string name="mix_studio_modified_badge">Modified</string>
+    <string name="mix_studio_sound_count">%1$d sounds</string>
+    <string name="mix_studio_timer_rec">%1$d min</string>
+    <string name="mix_studio_play">Play</string>
+    <string name="mix_studio_playing">Playing</string>
+    <string name="mix_studio_edit">Edit</string>
+    <string name="mix_studio_more">More</string>
+    <string name="mix_studio_rename">Rename</string>
+    <string name="mix_studio_duplicate">Duplicate</string>
+    <string name="mix_studio_delete">Delete</string>
+    <string name="mix_studio_copy_suffix">%1$s (Copy)</string>
+    <string name="mix_studio_empty_title">No custom mixes yet</string>
+    <string name="mix_studio_empty_desc">Blend your baby\'s favorite sounds with individual volumes and save them here for instant bedtime playback.</string>
+    <string name="mix_studio_empty_cta">Create Your First Mix</string>
+    <string name="mix_save_button">Save Mix</string>
+    <string name="mix_save_as_new_button">Save as New Mix</string>
+    <string name="mix_save_changes_button">Save Changes</string>
+    <string name="mix_dialog_save_title">Save Custom Mix</string>
+    <string name="mix_dialog_edit_title">Update Custom Mix</string>
+    <string name="mix_dialog_name_label">Mix Name</string>
+    <string name="mix_dialog_name_placeholder">e.g. Kayra Sleep</string>
+    <string name="mix_dialog_timer_label">Optional Sleep Timer</string>
+    <string name="mix_dialog_tracks_preview">Included Sounds</string>
+    <string name="mix_dialog_preset_note">Built-in presets stay untouched. Your customized blend will be saved as a new personal mix.</string>
+    <string name="mix_dialog_rename_title">Rename Mix</string>
+    <string name="mix_dialog_delete_title">Delete Mix?</string>
+    <string name="mix_dialog_delete_body">\"%1$s\" will be permanently removed from My Mixes. Your built-in sounds and other mixes will stay safe.</string>
+    <string name="mix_dialog_delete_confirm">Delete</string>
+    <string name="mix_dialog_cancel">Cancel</string>
+    <string name="mix_dialog_save">Save</string>
+    <string name="mix_saved_toast">Saved to My Mixes</string>
+
+    <!-- 6 Built-in Ready Mixes -->
+    <string name="preset_deep_sleep_title">Deep Sleep</string>
+    <string name="preset_deep_sleep_desc">Warm steady noise, soft rain, and a gentle heartbeat for deep rest.</string>
+    <string name="preset_cozy_night_title">Cozy Night</string>
+    <string name="preset_cozy_night_desc">Raindrops, calm breeze, nighttime forest, and soothing heartbeat.</string>
+    <string name="preset_mothers_womb_title">Mother\'s Womb</string>
+    <string name="preset_mothers_womb_desc">Familiar womb hush layered with steady heartbeat and gentle shushing.</string>
+    <string name="preset_rainy_evening_title">Rainy Evening</string>
+    <string name="preset_rainy_evening_desc">Rich rainfall, evening wind, deep rolling rumble, and soft noise.</string>
+    <string name="preset_soft_comfort_title">Soft Comfort</string>
+    <string name="preset_soft_comfort_desc">Gentle shushing, soft breathing, white noise, and comforting pulse.</string>
+    <string name="preset_nature_dream_title">Nature Dream</string>
+    <string name="preset_nature_dream_desc">Peaceful ocean waves, forest air, distant birds, and soft breeze.</string>
+
     <!-- Content Descriptions -->
     <string name="cd_back">Go back</string>
     <string name="cd_close">Close</string>
@@ -200,4 +259,7 @@
     <string name="cd_track_toggle">Enable or disable track</string>
     <string name="cd_add_sound">Add another sound to the mix</string>
     <string name="cd_master_volume">Master volume controls</string>
+    <string name="cd_mix_studio">Open Mix Studio</string>
+    <string name="cd_mix_more">More mix options</string>
+    <string name="cd_mix_save">Save mix</string>
 </resources>

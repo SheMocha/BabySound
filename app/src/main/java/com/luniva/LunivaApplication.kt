@@ -2,6 +2,8 @@ package com.luniva
 
 import android.app.Application
 import com.luniva.audio.player.LunivaAudioController
+import com.luniva.data.database.LunivaDatabase
+import com.luniva.data.mix.CustomMixRepository
 import com.luniva.data.preferences.LunivaPreferences
 import com.luniva.data.repositories.SoundCatalogRepository
 import com.luniva.monetization.ads.LunivaConsentAndAdManager
@@ -14,6 +16,12 @@ class LunivaAppContainer(application: Application) {
     }
     val preferences: LunivaPreferences by lazy {
         LunivaPreferences(application.applicationContext)
+    }
+    val database: LunivaDatabase by lazy {
+        LunivaDatabase.create(application.applicationContext)
+    }
+    val customMixRepository: CustomMixRepository by lazy {
+        CustomMixRepository(database.customMixDao())
     }
     val audioController: LunivaAudioController by lazy {
         LunivaAudioController(application.applicationContext, catalogRepository)
