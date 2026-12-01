@@ -11,27 +11,36 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,18 +71,22 @@ import com.luniva.core.theme.ShortcutFavoritesColor
 import com.luniva.core.theme.ShortcutSettingsColor
 import com.luniva.core.theme.ShortcutSoundsColor
 import com.luniva.core.theme.ShortcutTimerColor
+import com.luniva.data.models.SoundItem
 import com.luniva.features.common.LunivaUiState
+import com.luniva.features.illustrations.SoundArtworkCanvas
 
 @Composable
 fun HomeScreen(
     uiState: LunivaUiState,
     hasMiniPlayer: Boolean,
     onBigPlayClick: () -> Unit,
+    onRecentSoundSelected: (SoundItem) -> Unit,
     onOpenSounds: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenTimer: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPremium: () -> Unit = {}
 ) {
     val activeOrDefaultSound = uiState.activeSound ?: uiState.quickPlaySound
     val isPlaying = uiState.playback.isPlaying
@@ -90,12 +103,14 @@ fun HomeScreen(
         label = "halo_scale"
     )
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(LunivaNightBlue),
         contentAlignment = Alignment.TopCenter
     ) {
+        val viewportHeight = maxHeight
+
         // Full-bleed storybook illustrated nighttime sky with moon, clouds, stars & hills
         Image(
             painter = painterResource(id = R.drawable.img_illustrated_home_sky_1796081659958),
@@ -104,7 +119,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Subtle scrim at top and bottom so text & shortcuts stay effortlessly crisp
+        // Subtle scrim at top and bottom so text, recents & shortcuts stay crisp
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -113,8 +128,8 @@ fun HomeScreen(
                         colors = listOf(
                             LunivaNightBlueDeep.copy(alpha = 0.45f),
                             Color.Transparent,
-                            Color.Transparent,
-                            LunivaNightBlueDeep.copy(alpha = 0.65f)
+                            LunivaNightBlueDeep.copy(alpha = 0.25f),
+                            LunivaNightBlueDeep.copy(alpha = 0.72f)
                         )
                     )
                 )
@@ -123,46 +138,84 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = viewportHeight)
                 .widthIn(max = 560.dp)
                 .statusBarsPadding()
                 .then(if (!hasMiniPlayer) Modifier.navigationBarsPadding() else Modifier)
-                .padding(horizontal = 24.dp)
-                .padding(top = 18.dp, bottom = if (hasMiniPlayer) 92.dp else 24.dp),
+                .padding(top = 16.dp, bottom = if (hasMiniPlayer) 96.dp else 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Luniva Brand Header
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            // Luniva Brand Header + optional subtle Premium pill for Free users
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
             ) {
-                Text(
-                    text = stringResource(id = R.string.app_name),
-                    style = MaterialTheme.typography.displayMedium,
-                    color = LunivaCreamWhite
-                )
-                Text(
-                    text = stringResource(id = R.string.brand_tagline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LunivaSoftCloud
-                )
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.app_name),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = LunivaCreamWhite
+                    )
+                    Text(
+                        text = stringResource(id = R.string.brand_tagline),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LunivaSoftCloud
+                    )
+                }
+
+                if (!uiState.isPremium) {
+                    Surface(
+                        onClick = onOpenPremium,
+                        shape = RoundedCornerShape(18.dp),
+                        color = LunivaNightBlueDeep.copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, LunivaWarmYellow.copy(alpha = 0.8f)),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .testTag("home_premium_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WorkspacePremium,
+                                contentDescription = stringResource(id = R.string.premium_nav_label),
+                                tint = LunivaWarmYellow,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(id = R.string.premium_badge_short),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LunivaWarmYellow
+                            )
+                        }
+                    }
+                }
             }
 
             // Open illustrated moon & stars sky showcase + Large Play Button
             Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Spacer(modifier = Modifier.height(72.dp))
+                Spacer(modifier = Modifier.height(if (uiState.recentSounds.isNotEmpty()) 44.dp else 68.dp))
 
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(134.dp)
+                    modifier = Modifier.size(130.dp)
                 ) {
-                    // Warm golden halo
                     Box(
                         modifier = Modifier
-                            .size(124.dp)
+                            .size(120.dp)
                             .scale(haloScale)
                             .clip(CircleShape)
                             .background(LunivaWarmYellow.copy(alpha = 0.24f))
@@ -175,7 +228,7 @@ fun HomeScreen(
                         shadowElevation = 14.dp,
                         border = BorderStroke(3.dp, LunivaCreamWhite.copy(alpha = 0.85f)),
                         modifier = Modifier
-                            .size(100.dp)
+                            .size(98.dp)
                             .testTag("home_play_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -185,7 +238,7 @@ fun HomeScreen(
                                     id = if (isPlaying) R.string.cd_pause else R.string.cd_play
                                 ),
                                 tint = LunivaNightBlueDeep,
-                                modifier = Modifier.size(52.dp)
+                                modifier = Modifier.size(50.dp)
                             )
                         }
                     }
@@ -216,10 +269,7 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = LunivaCreamWhite
                             )
-                            Text(
-                                text = "·",
-                                color = LunivaSoftCloud
-                            )
+                            Text(text = "·", color = LunivaSoftCloud)
                             Text(
                                 text = stringResource(
                                     id = if (isPlaying) R.string.home_now_playing else R.string.home_tap_to_play
@@ -232,58 +282,156 @@ fun HomeScreen(
                 }
             }
 
-            // 4 Friendly Colorful Shortcut Buttons (Sounds, Favorites, Timer, Settings)
+            // Bottom area: Recently Played strip + 4 Colorful Shortcuts
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    HomeShortcutButton(
-                        label = stringResource(id = R.string.nav_sounds),
-                        icon = Icons.Rounded.GraphicEq,
-                        containerColor = ShortcutSoundsColor,
-                        onClick = onOpenSounds,
-                        testTag = "home_shortcut_sounds",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeShortcutButton(
-                        label = stringResource(id = R.string.nav_favorites),
-                        icon = Icons.Rounded.Star,
-                        containerColor = ShortcutFavoritesColor,
-                        onClick = onOpenFavorites,
-                        testTag = "home_shortcut_favorites",
-                        modifier = Modifier.weight(1f)
-                    )
+                if (uiState.recentSounds.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_recent_section"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.home_recently_played),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = LunivaCreamWhite,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        )
+
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.testTag("home_recent_row")
+                        ) {
+                            items(uiState.recentSounds, key = { it.id }) { sound ->
+                                val isCurrentPlaying = uiState.playback.currentSoundId == sound.id &&
+                                    uiState.playback.isPlaying
+                                RecentSoundPill(
+                                    sound = sound,
+                                    isPlaying = isCurrentPlaying,
+                                    isLocked = sound.isLockedFor(uiState.isPremium),
+                                    onClick = { onRecentSoundSelected(sound) }
+                                )
+                            }
+                        }
+                    }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                // 4 Friendly Colorful Shortcut Buttons (Sounds, Favorites, Timer, Settings)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    HomeShortcutButton(
-                        label = if (timerState.isActive) {
-                            timerState.formattedRemaining()
-                        } else {
-                            stringResource(id = R.string.nav_timer)
-                        },
-                        icon = Icons.Rounded.Timer,
-                        containerColor = ShortcutTimerColor,
-                        onClick = onOpenTimer,
-                        testTag = "home_shortcut_timer",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeShortcutButton(
-                        label = stringResource(id = R.string.nav_settings),
-                        icon = Icons.Rounded.Settings,
-                        containerColor = ShortcutSettingsColor,
-                        onClick = onOpenSettings,
-                        testTag = "home_shortcut_settings",
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HomeShortcutButton(
+                            label = stringResource(id = R.string.nav_sounds),
+                            icon = Icons.Rounded.GraphicEq,
+                            containerColor = ShortcutSoundsColor,
+                            onClick = onOpenSounds,
+                            testTag = "home_shortcut_sounds",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HomeShortcutButton(
+                            label = stringResource(id = R.string.nav_favorites),
+                            icon = Icons.Rounded.Star,
+                            containerColor = ShortcutFavoritesColor,
+                            onClick = onOpenFavorites,
+                            testTag = "home_shortcut_favorites",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HomeShortcutButton(
+                            label = if (timerState.isActive) {
+                                timerState.formattedRemaining()
+                            } else {
+                                stringResource(id = R.string.nav_timer)
+                            },
+                            icon = Icons.Rounded.Timer,
+                            containerColor = ShortcutTimerColor,
+                            onClick = onOpenTimer,
+                            testTag = "home_shortcut_timer",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HomeShortcutButton(
+                            label = stringResource(id = R.string.nav_settings),
+                            icon = Icons.Rounded.Settings,
+                            containerColor = ShortcutSettingsColor,
+                            onClick = onOpenSettings,
+                            testTag = "home_shortcut_settings",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentSoundPill(
+    sound: SoundItem,
+    isPlaying: Boolean,
+    isLocked: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = sound.backgroundColor.copy(alpha = 0.94f),
+        border = BorderStroke(
+            width = if (isPlaying) 2.dp else 1.dp,
+            color = if (isPlaying) LunivaWarmYellow else LunivaCreamWhite.copy(alpha = 0.4f)
+        ),
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .height(52.dp)
+            .testTag("home_recent_${sound.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center
+            ) {
+                SoundArtworkCanvas(
+                    type = sound.illustrationType,
+                    animate = isPlaying,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Text(
+                text = stringResource(id = sound.titleRes),
+                style = MaterialTheme.typography.titleSmall,
+                color = LunivaCreamWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (isLocked) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = stringResource(id = R.string.cd_premium_locked),
+                    tint = LunivaWarmYellow,
+                    modifier = Modifier.size(14.dp)
+                )
             }
         }
     }
@@ -301,7 +449,7 @@ private fun HomeShortcutButton(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .height(64.dp)
+            .height(62.dp)
             .testTag(testTag),
         shape = RoundedCornerShape(22.dp),
         color = containerColor.copy(alpha = 0.92f),
@@ -311,7 +459,7 @@ private fun HomeShortcutButton(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -321,7 +469,7 @@ private fun HomeShortcutButton(
                 tint = LunivaCreamWhite,
                 modifier = Modifier.size(24.dp)
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,

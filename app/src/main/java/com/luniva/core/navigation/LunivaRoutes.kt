@@ -6,6 +6,7 @@ object LunivaRoutes {
     const val LIBRARY_WITH_ARG = "library?category={category}"
     const val FAVORITES = "favorites"
     const val SETTINGS = "settings"
+    const val PREMIUM = "premium"
     const val PLAYER = "player/{soundId}"
 
     fun libraryRoute(categoryId: String? = null): String {

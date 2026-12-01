@@ -59,6 +59,7 @@ private val TIMER_PRESETS_MINUTES = listOf(15, 30, 45, 60, 90)
 @Composable
 fun SleepTimerSheet(
     timerState: SleepTimerState,
+    defaultTimerMinutes: Int,
     fadeOutEnabled: Boolean,
     onSelectDurationMinutes: (Int) -> Unit,
     onToggleFadeOut: (Boolean) -> Unit,
@@ -111,13 +112,14 @@ fun SleepTimerSheet(
                 }
             }
 
-            // Friendly rounded preset pills: 15, 30, 45, 60, 90 min
+            // Preset pills: 15, 30, 45, 60, 90 min (highlights user's default timer duration)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 TIMER_PRESETS_MINUTES.forEach { minutes ->
+                    val isDefault = minutes == defaultTimerMinutes
                     Surface(
                         onClick = {
                             onSelectDurationMinutes(minutes)
@@ -125,15 +127,30 @@ fun SleepTimerSheet(
                         },
                         modifier = Modifier.testTag("timer_preset_$minutes"),
                         shape = RoundedCornerShape(18.dp),
-                        color = LunivaSurfaceCard,
-                        border = BorderStroke(1.dp, LunivaMutedCloud.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.player_timer_minutes_format, minutes),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = LunivaCreamWhite,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                        color = if (isDefault) LunivaWarmYellow else LunivaSurfaceCard,
+                        border = BorderStroke(
+                            width = if (isDefault) 1.5.dp else 1.dp,
+                            color = if (isDefault) LunivaCreamWhite else LunivaMutedCloud.copy(alpha = 0.35f)
                         )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.player_timer_minutes_format, minutes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isDefault) LunivaNightBlueDeep else LunivaCreamWhite
+                            )
+                            if (isDefault) {
+                                Text(
+                                    text = "★",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LunivaNightBlueDeep
+                                )
+                            }
+                        }
                     }
                 }
             }

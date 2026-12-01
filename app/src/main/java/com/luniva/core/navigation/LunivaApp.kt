@@ -1,6 +1,9 @@
 package com.luniva.core.navigation
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +38,7 @@ import com.luniva.features.home.HomeScreen
 import com.luniva.features.library.SoundLibraryScreen
 import com.luniva.features.player.SleepTimerSheet
 import com.luniva.features.player.SoundPlayerScreen
+import com.luniva.features.premium.PremiumScreen
 import com.luniva.features.settings.SettingsScreen
 
 @Composable
@@ -48,6 +52,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
     var showTimerSheet by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
+    val hostActivity = remember(context) { context.findActivity() }
     var askedNotificationPermission by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -66,8 +71,20 @@ fun LunivaApp(viewModel: LunivaViewModel) {
         }
     }
 
+    fun openPremiumScreen() {
+        viewModel.clearBillingStatusMessage()
+        navController.navigate(LunivaRoutes.PREMIUM) {
+            launchSingleTop = true
+        }
+    }
+
     fun openAndPlaySound(soundId: String, replacePlayerEntry: Boolean = false) {
         val sound = viewModel.getSoundById(soundId) ?: viewModel.getDefaultSound()
+        // Locked Premium sound -> open PremiumScreen WITHOUT interrupting active playback
+        if (viewModel.isSoundLocked(sound)) {
+            openPremiumScreen()
+            return
+        }
         ensureNotificationPermissionOnce()
         viewModel.playSound(sound)
         navController.navigate(LunivaRoutes.playerRoute(sound.id)) {
@@ -76,6 +93,12 @@ fun LunivaApp(viewModel: LunivaViewModel) {
             }
             launchSingleTop = true
         }
+    }
+
+    fun popWithSafeBoundaryCheck() {
+        navController.popBackStack()
+        // Interstitial policy strictly checks: Free, NOT playing, NO timer, consent OK, cooldown met
+        viewModel.onSafeNavigationBoundary(hostActivity)
     }
 
     val activeSound = uiState.activeSound
@@ -102,6 +125,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                             launchSingleTop = true
                         }
                     },
+                    onRecentSoundSelected = { sound -> openAndPlaySound(sound.id) },
                     onOpenSounds = {
                         navController.navigate(LunivaRoutes.libraryRoute()) {
                             launchSingleTop = true
@@ -117,7 +141,8 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                         navController.navigate(LunivaRoutes.SETTINGS) {
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    onOpenPremium = { openPremiumScreen() }
                 )
             }
 
@@ -136,7 +161,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                     uiState = uiState,
                     initialCategoryId = categoryArg,
                     hasMiniPlayer = showMiniPlayer,
-                    onBack = { navController.popBackStack() },
+                    onBack = { popWithSafeBoundaryCheck() },
                     onSoundSelected = { sound -> openAndPlaySound(sound.id) },
                     onFavoriteToggle = { viewModel.toggleFavorite(it) }
                 )
@@ -146,7 +171,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                 FavoritesScreen(
                     uiState = uiState,
                     hasMiniPlayer = showMiniPlayer,
-                    onBack = { navController.popBackStack() },
+                    onBack = { popWithSafeBoundaryCheck() },
                     onSoundSelected = { sound -> openAndPlaySound(sound.id) },
                     onFavoriteToggle = { viewModel.toggleFavorite(it) },
                     onExploreSounds = {
@@ -161,9 +186,33 @@ fun LunivaApp(viewModel: LunivaViewModel) {
                 SettingsScreen(
                     uiState = uiState,
                     hasMiniPlayer = showMiniPlayer,
-                    onBack = { navController.popBackStack() },
+                    onBack = { popWithSafeBoundaryCheck() },
+                    onLanguageChanged = { viewModel.setLanguage(it) },
+                    onDefaultTimerChanged = { viewModel.setDefaultTimerMinutes(it) },
                     onFadeOutChanged = { viewModel.setTimerFadeOutEnabled(it) },
-                    onDefaultVolumeChanged = { viewModel.setDefaultVolume(it) }
+                    onDefaultVolumeChanged = { viewModel.setDefaultVolume(it) },
+                    onOpenPremium = { openPremiumScreen() },
+                    onRestorePurchases = { viewModel.restorePurchases() },
+                    onDismissBillingMessage = { viewModel.clearBillingStatusMessage() },
+                    onOpenAdPrivacy = {
+                        hostActivity?.let { viewModel.showPrivacyOptionsForm(it) }
+                    }
+                )
+            }
+
+            composable(LunivaRoutes.PREMIUM) {
+                PremiumScreen(
+                    uiState = uiState,
+                    hasMiniPlayer = showMiniPlayer,
+                    onClose = { navController.popBackStack() },
+                    onPurchaseProduct = { product ->
+                        hostActivity?.let { activity ->
+                            viewModel.launchPurchase(activity, product)
+                        }
+                    },
+                    onRestorePurchases = { viewModel.restorePurchases() },
+                    onRetryLoadProducts = { viewModel.retryLoadProducts() },
+                    onDismissStatusMessage = { viewModel.clearBillingStatusMessage() }
                 )
             }
 
@@ -205,7 +254,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
             }
         }
 
-        // Compact Bottom Mini-Player (strictly NO progress bar, seek bar, or timeline)
+        // Compact Bottom Mini-Player (strictly NO progress bar, seek bar, timeline, or ads)
         AnimatedVisibility(
             visible = showMiniPlayer,
             enter = slideInVertically { it },
@@ -234,6 +283,7 @@ fun LunivaApp(viewModel: LunivaViewModel) {
     if (showTimerSheet) {
         SleepTimerSheet(
             timerState = uiState.playback.timerState,
+            defaultTimerMinutes = uiState.defaultTimerMinutes,
             fadeOutEnabled = uiState.timerFadeOutEnabled,
             onSelectDurationMinutes = { minutes ->
                 ensureNotificationPermissionOnce()
@@ -247,4 +297,10 @@ fun LunivaApp(viewModel: LunivaViewModel) {
             onDismiss = { showTimerSheet = false }
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

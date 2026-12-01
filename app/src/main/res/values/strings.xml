@@ -13,6 +13,7 @@
     <!-- Home -->
     <string name="home_tap_to_play">Tap to play</string>
     <string name="home_now_playing">Playing now</string>
+    <string name="home_recently_played">Recently Played</string>
 
     <!-- 4 Categories -->
     <string name="cat_all">All</string>
@@ -59,8 +60,10 @@
     <string name="player_paused">Paused</string>
     <string name="player_ready">Ready</string>
     <string name="player_timer">Timer</string>
+    <string name="player_timer_off">Off</string>
     <string name="player_timer_title">Sleep Timer</string>
     <string name="player_timer_remaining">%1$s left</string>
+    <string name="player_timer_default_badge">Default</string>
     <string name="player_timer_fade_out">Gentle fade-out (last 30s)</string>
     <string name="player_timer_cancel">Cancel Timer</string>
     <string name="player_timer_custom">Custom (min)</string>
@@ -71,26 +74,97 @@
     <!-- Favorites -->
     <string name="favorites_title">Favorites</string>
     <string name="favorites_empty_title">No favorite sounds yet</string>
-    <string name="favorites_empty_desc">Tap the star on any sound to keep your baby\'s favorites right here.</string>
+    <string name="favorites_empty_desc">Tap the star on any sound to keep your baby\'s favorites right here for peaceful bedtimes.</string>
     <string name="favorites_explore_cta">Browse Sounds</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_language_label">Language</string>
-    <string name="settings_language_value">Follows device (English / Türkçe)</string>
+    <string name="settings_language_system">Device Default</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_turkish">Türkçe</string>
     <string name="settings_timer_section">Timer &amp; Audio</string>
+    <string name="settings_default_timer_label">Default Timer Duration</string>
     <string name="settings_fade_out_title">Gradual Fade-Out</string>
     <string name="settings_fade_out_desc">Softly lowers volume during the final 30 seconds</string>
     <string name="settings_default_volume">Default Volume</string>
     <string name="settings_premium_section">Premium &amp; Purchases</string>
-    <string name="settings_premium_status_label">Status</string>
-    <string name="settings_premium_status_value">Free (Google Play Billing planned for Phase 3)</string>
-    <string name="settings_legal_section">Safety &amp; Info</string>
-    <string name="settings_safety_body">Keep volume gentle and place the phone well away from the crib. Luniva is a calming bedtime aid, not a medical device.</string>
-    <string name="settings_version_label">Version</string>
+    <string name="settings_premium_status_label">Access Plan</string>
+    <string name="settings_premium_status_free">Free</string>
+    <string name="settings_premium_status_monthly">Premium Monthly</string>
+    <string name="settings_premium_status_yearly">Premium Yearly</string>
+    <string name="settings_premium_status_lifetime">Lifetime Premium</string>
+    <string name="settings_premium_status_pending">Payment Pending</string>
+    <string name="settings_premium_explore">Explore Luniva Premium</string>
+    <string name="settings_premium_manage">Manage Subscription on Google Play</string>
+    <string name="settings_restore_purchases">Restore Purchases</string>
+    <string name="settings_ad_privacy_options">Ad Privacy Settings</string>
+    <string name="settings_legal_section">Legal &amp; Support</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_privacy_body">Luniva is designed with family privacy first.\n\n• Favorites, recent sounds, language, and timer settings are stored locally on your device using Android DataStore.\n• No account registration is required.\n• Luniva does not record audio or request microphone permission.\n• Google Play Billing processes subscriptions and one-time purchases securely through your Google Play account.\n• Free users may see non-intrusive ads powered by Google Mobile Ads (AdMob). Where required by law, Google User Messaging Platform (UMP) requests your ad consent choice and respects non-personalized ad preferences.\n• Premium users receive zero advertisements.</string>
+    <string name="settings_terms_of_service">Terms of Service</string>
+    <string name="settings_terms_body">Luniva provides calming ambient sounds designed to support peaceful bedtime routines.\n\n• Luniva is not a medical device and does not diagnose, treat, or cure insomnia, colic, or sleep disorders.\n• Always keep playback volume gentle and keep your phone well away from the baby\'s head.\n• Never place a phone or speaker inside the crib.\n• Subscriptions renew automatically through Google Play unless cancelled before the renewal date in Google Play Store settings. Lifetime Premium is a single one-time purchase.</string>
+    <string name="settings_contact_support">Contact &amp; Support</string>
+    <string name="settings_support_email">support@luniva.app</string>
+    <string name="settings_support_subject">Luniva Support</string>
+    <string name="settings_support_body">Need help or have feedback about Luniva? Reach our team anytime at support@luniva.app.</string>
+    <string name="settings_support_email_cta">Send Email</string>
+    <string name="settings_support_no_email_app">No email app found on this device. You can write to support@luniva.app directly.</string>
+    <string name="settings_version_label">App Version</string>
+    <string name="common_close">Close</string>
+
+    <!-- Phase 3: Premium Screen, Sound Lock & Billing -->
+    <string name="premium_badge_short">PRO</string>
+    <string name="premium_nav_label">Premium</string>
+    <string name="premium_title">Luniva Premium</string>
+    <string name="premium_subtitle">Unlock every soothing sound and enjoy completely ad-free bedtimes.</string>
+    <string name="premium_active_banner_title">Luniva Premium is Active</string>
+    <string name="premium_active_banner_desc">Thank you for supporting Luniva. All sounds are unlocked and ads are disabled.</string>
+    <string name="premium_offline_cache_note">Verified offline from your last Google Play check. Will refresh automatically when online.</string>
+    <string name="premium_pending_banner_title">Purchase Pending</string>
+    <string name="premium_pending_banner_desc">Your payment is still being processed by Google Play. Premium access will unlock automatically once payment completes.</string>
+
+    <string name="premium_benefits_title">What\'s Included</string>
+    <string name="premium_benefit_sounds">All 22 calming sleep sounds across all 4 collections</string>
+    <string name="premium_benefit_no_ads">Zero advertisements for a peaceful bedtime routine</string>
+    <string name="premium_benefit_offline">Full offline playback with background sleep timer</string>
+    <string name="premium_benefit_support">Supports new soothing sounds and ongoing care</string>
+
+    <string name="premium_plans_title">Choose Your Plan</string>
+    <string name="premium_plan_monthly_title">Monthly Subscription</string>
+    <string name="premium_plan_monthly_desc">Auto-renewing monthly subscription. Cancel anytime in Google Play.</string>
+    <string name="premium_plan_yearly_title">Yearly Subscription</string>
+    <string name="premium_plan_yearly_desc">Auto-renewing annual subscription. Cancel anytime in Google Play.</string>
+    <string name="premium_plan_lifetime_title">Lifetime Premium</string>
+    <string name="premium_plan_lifetime_badge">One-Time Purchase · Permanent</string>
+    <string name="premium_plan_lifetime_desc">Pay once for permanent Premium access. Not a recurring subscription.</string>
+
+    <string name="premium_period_monthly">Billed monthly</string>
+    <string name="premium_period_yearly">Billed yearly</string>
+    <string name="premium_period_one_time">One-time payment</string>
+    <string name="premium_cta_subscribe">Subscribe</string>
+    <string name="premium_cta_buy_lifetime">Buy Lifetime</string>
+    <string name="premium_cta_current_plan">Current Plan</string>
+    <string name="premium_loading_products">Loading live prices from Google Play…</string>
+    <string name="premium_products_unavailable_title">Store products currently unavailable</string>
+    <string name="premium_products_unavailable_desc">Google Play did not return live pricing for this build. Ensure Google Play Store is signed in and the product IDs are active in Google Play Console.</string>
+    <string name="premium_retry_products">Retry Loading Prices</string>
+    <string name="premium_cancellation_info">Monthly and Yearly plans are recurring subscriptions billed through your Google Play account and renew automatically unless cancelled at least 24 hours before the end of the current period in Google Play Store → Payments &amp; subscriptions. Lifetime Premium is a single one-time non-consumable purchase.</string>
+
+    <!-- Billing Feedback Messages -->
+    <string name="billing_msg_purchase_success">Purchase verified! Luniva Premium is now active.</string>
+    <string name="billing_msg_purchase_pending">Purchase is pending confirmation from Google Play.</string>
+    <string name="billing_msg_purchase_cancelled">Purchase was cancelled.</string>
+    <string name="billing_msg_already_owned">You already own this plan. Refreshing your Premium status…</string>
+    <string name="billing_msg_restore_success">Purchases restored! Your Luniva Premium access is active.</string>
+    <string name="billing_msg_restore_none">No active Google Play purchases were found for this account.</string>
+    <string name="billing_msg_unavailable">Google Play Billing is currently unavailable. Please check your connection and Play Store sign-in.</string>
+    <string name="billing_msg_products_unavailable">Selected product is currently unavailable in Google Play.</string>
+    <string name="billing_msg_generic_error">Something went wrong with Google Play Billing. Please try again later.</string>
 
     <!-- Content Descriptions -->
     <string name="cd_back">Go back</string>
+    <string name="cd_close">Close</string>
     <string name="cd_play">Play</string>
     <string name="cd_pause">Pause</string>
     <string name="cd_stop">Stop</string>
@@ -102,4 +176,6 @@
     <string name="cd_home_sky">Illustrated night sky with smiling moon, stars, and clouds</string>
     <string name="cd_volume_low">Lower volume</string>
     <string name="cd_volume_high">Higher volume</string>
+    <string name="cd_open_item">Open details</string>
+    <string name="cd_premium_locked">Premium sound, tap to unlock</string>
 </resources>

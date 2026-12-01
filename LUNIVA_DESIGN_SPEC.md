@@ -62,11 +62,13 @@ Navigation is managed via **Jetpack Navigation Compose** with clean top-level ro
 - **Full-Bleed Illustrated Night Sky:** Original Luniva storybook nighttime sky featuring a smiling golden moon, fluffy pastel clouds, twinkling yellow stars, and rolling green/teal sleepy hills (`img_illustrated_home_sky`).
 - **Luniva Branding:** Friendly rounded wordmark (`Fredoka`) + subtitle at the top.
 - **Large Central Play Button:** Tactile circular golden-yellow Play button (with subtle pulsing moonlight halo when playing) showing the active/last played sound name directly beneath it so returning parents restart playback in one tap.
+- **Recently Played Strip (Phase 2):** Horizontal scrollable row of colorful illustrated sound pills (`home_recent_section` / `home_recent_row`) displayed when the user has playback history. Shows up to 10 deduplicated most-recently-played sounds; tapping any pill immediately starts playback and opens the Main Sound Player.
 - **4 Illustrated Shortcut Buttons:** Rounded, colorful, generous-touch-target shortcuts arranged cleanly below the Play button:
   1. **Sounds** (opens Sound Library)
   2. **Favorites** (opens Favorites)
   3. **Timer** (opens Sleep Timer sheet directly; shows live remaining countdown when active)
   4. **Settings** (opens Settings)
+- **Rotation & Screen-Size Resilience:** Wrapped in `BoxWithConstraints` + vertical scroll so landscape orientation and compact screens remain cleanly usable without overlapping controls.
 
 ---
 
@@ -168,37 +170,150 @@ Powered by **AndroidX Media3 (`ExoPlayer` + `MediaSessionService`)**:
 
 ## 9. Timer Behavior
 
-- **Options:** `15`, `30`, `45`, `60`, `90` minutes + Custom minute input (`1–480` min).
+- **Options:** `15`, `30`, `45`, `60`, `90` minutes + Custom minute input (`1–480` min), plus a persisted **Default Timer Duration** preference (`0/Off, 15, 30, 45, 60, 90` min) highlighted in `SleepTimerSheet`.
 - **Execution:** Driven inside `LunivaPlaybackService` by `SleepTimerController` using `SystemClock.elapsedRealtime()` so countdowns continue accurately with the screen locked or app backgrounded.
-- **Gradual Fade-Out:** Optional toggle smoothly lowers playback volume over the final 30 seconds before automatically pausing playback and restoring the user's volume level for the next session.
+- **Gradual Fade-Out:** Persisted toggle (`timer_fade_out`) smoothly lowers playback volume over the final 30 seconds before automatically pausing playback and restoring the user's volume level for the next session.
 - **Separation from Playback Progress:** Timer countdown is an independent utility control and is never rendered as a media seek/progress bar.
 
 ---
 
-## 10. Favorites
+## 10. Favorites & Recently Played Architecture (Phase 2)
 
-- Every sound tile in the Sound Library and the Main Player top bar includes a **Favorite Star** toggle.
-- Persisted locally offline via **Jetpack DataStore** (`favoriteSoundIds`) and surfaced on the dedicated **Favorites** screen in the same illustrated tile grid style.
+### Favorites
+- **Star Toggle:** Every `SoundGridTile` (Sound Library & Favorites) and the Main Sound Player top bar provides a star toggle (`Icons.Rounded.Star` / `Icons.Rounded.StarOutline`) that immediately updates state and persists via `LunivaPreferences.toggleFavorite(soundId)`.
+- **Dedicated Favorites Screen (`FavoritesScreen`):** Displays saved favorite sounds in the same vibrant illustrated 2-column (3-column on wide screens) `SoundGridTile` layout. Tapping a favorite opens the Main Sound Player and starts playback immediately.
+- **Empty State:** When no favorites are saved, displays an original illustrated sleeping moon, cloud, and twinkling stars artwork (`EmptyFavoritesIllustration`) with a friendly localized message and a **Browse Sounds** CTA.
 
----
-
-## 11. Settings
-
-Minimal, clear, bedtime-friendly settings screen:
-- **Language Info:** Resource-based English (`values/strings.xml`) & Turkish (`values-tr/strings.xml`) localization support.
-- **Timer Preferences:** Gradual 30-second fade-out switch & default volume slider.
-- **Safe Listening Guidance:** Non-medical notice and safe distance/volume advice for caregivers.
-- **Monetization & Legal Placeholders (Honest Status):** Clear status for upcoming Phase 3 Google Play Billing (Premium / Restore Purchases), Privacy Policy, Terms of Service, and Support—with no fake purchases or dead-end buttons.
-- **App Version:** Displayed dynamically from `BuildConfig.VERSION_NAME`.
+### Recently Played
+- **History Algorithm:** Pure helper `LunivaPreferences.buildUpdatedRecentHistory(currentIds, soundId, maxSize = 10)` promotes each played sound to index `0`, eliminates duplicates, and caps history at **10 sounds**.
+- **Recording:** `LunivaViewModel.playSound()` and `startHomeQuickPlay()` record the played sound immediately via `LunivaPreferences.recordSoundPlayed(soundId)`.
+- **Home Screen Integration:** `HomeScreen` maps `recentSoundIds` against the catalog and renders a horizontal scrollable strip of illustrated sound pills (`home_recent_<id>`). Tapping any pill immediately starts playback and navigates to the Main Sound Player.
 
 ---
 
-## 12. Monetization Architecture (Planned — Phase 3)
+## 11. Settings, Localization & Data Persistence (Phase 2)
 
-- **Free Tier:** Core sounds, sleep timer, background playback, and non-intrusive banner/interstitial placements ONLY outside active audio playback (zero audio ads, never interrupting bedtime playback).
-- **Premium Tier:** Ad-free experience, additional premium sound packs, and advanced sound options via **Google Play Billing Library** (`BillingClient`) with real entitlement verification and Restore Purchases.
-- **Google Mobile Ads SDK:** Test ad unit IDs during development; Google Play Families policy compliance.
-- **Strict Rule:** Purchases and premium status are never simulated.
+### Settings Screen (`SettingsScreen`)
+Minimal, illustrated, bedtime-friendly settings screen containing:
+1. **Language Selection:** Device Default (`system`), English (`en`), Türkçe (`tr`) pill selector.
+2. **Default Timer Duration:** Off (`0`), `15`, `30`, `45`, `60`, `90` min pill selector.
+3. **Gradual Fade-Out Preference:** Toggle switch for 30-second gentle volume fade-out.
+4. **Default Volume Preference:** Responsive slider (`5%–100%`) persisted offline and synced with active playback volume.
+5. **Premium Status:** Displays honest current tier (`Free` / `Ücretsiz`).
+6. **Restore Purchases Entry:** Opens an honest Phase 3 notice dialog explaining that Google Play Billing will be enabled in Phase 3 (never simulates purchases).
+7. **Privacy Policy:** Dedicated localized dialog detailing offline-first storage and zero microphone/account collection.
+8. **Terms of Service:** Dedicated localized dialog including non-medical disclaimer and safe crib listening guidance.
+9. **Contact & Support:** Dialog displaying `support@luniva.app` with an `Intent.ACTION_SENDTO` (`mailto:`) action and graceful fallback message when no email client is installed.
+10. **Application Version:** Dynamically rendered from `BuildConfig.VERSION_NAME` and `BuildConfig.VERSION_CODE`.
+
+### Localization Approach (English & Turkish)
+- **Full String Parity:** All user-facing UI text, sound names, category titles, dialogs, timer labels, and accessibility content descriptions live in `res/values/strings.xml` (English) and `res/values-tr/strings.xml` (Turkish) with zero hardcoded UI strings.
+- **Default Resolution (`LocaleHelper.resolveLocale`):** Uses Turkish (`tr`) when device language is Turkish, and defaults to English (`en`) for all other device languages.
+- **Instant Live Switching Without Playback Interruption:** `MainActivity` provides a localized `Context` via `CompositionLocalProvider(LocalContext, LocalConfiguration)` keyed on `uiState.language`, so switching languages updates every screen immediately without recreating the Activity or interrupting Media3 audio playback.
+- **Cold-Start Persistence:** `LocaleHelper` mirrors the selected language code to synchronous `SharedPreferences` (`luniva_locale_sync`) read inside `MainActivity.attachBaseContext()` so the chosen language is active immediately on cold app launch.
+- **Localized Media Notification:** `LunivaAudioController.buildMediaItems()` resolves sound and category titles through `LocaleHelper.createLocalizedContext()` so lock-screen/notification controls reflect the active app language.
+
+### Local Data Persistence (Jetpack DataStore)
+All user preferences and history are persisted offline via **Jetpack DataStore Preferences** (`luniva_user_preferences`), keeping the app lightweight and zero-network without requiring Room SQLite tables yet:
+| DataStore Key | Type | Default | Purpose |
+|---|---|---|---|
+| `last_played_sound_id` | `String` | `null` | Quick-play target on Home screen |
+| `recent_sound_ids` | `String` (CSV) | `""` | Deduplicated MRU history (max 10) |
+| `favorite_sound_ids` | `Set<String>` | `emptySet()` | Starred favorite sound IDs |
+| `language_code` | `String` | `"system"` | `system`, `en`, or `tr` (mirrored to `luniva_locale_sync`) |
+| `default_timer_minutes` | `Int` | `30` | Default timer preset (`0..480`) |
+| `default_volume` | `Float` | `0.70f` | Default playback volume (`0.05f..1.0f`) |
+| `timer_fade_out` | `Boolean` | `true` | 30-second gradual fade-out toggle |
+
+---
+
+## 12. Monetization Architecture (Phase 3 — Implemented)
+
+### 12.1 Access Levels & Sound Access Control
+Luniva defines **3 Premium purchase tiers** alongside a complete **Free** experience:
+- **Free:** 12 designated core sounds across all 4 categories (`hair_dryer`, `washing_machine`, `electric_fan`, `shower`, `white_noise`, `heartbeat`, `gentle_shushing`, `rain`, `ocean_waves`, `forest`, `lullaby`, `music_box`), full background playback, sleep timer, favorites, recently played, localization, and strictly non-intrusive ads outside playback.
+- **Premium Monthly (`PRODUCT_ID_MONTHLY_SUB`):** Recurring monthly subscription unlocking all 22 sounds and removing all advertisements.
+- **Premium Yearly (`PRODUCT_ID_YEARLY_SUB`):** Recurring annual subscription with the same Premium benefits.
+- **Lifetime Premium (`PRODUCT_ID_LIFETIME`):** One-time non-consumable purchase granting permanent Premium access and zero ads. Clearly separated from recurring subscriptions in UI copy and disclosures.
+
+Free users see all 22 sounds in the Sound Library; the 10 Premium sounds (`vacuum_cleaner`, `air_conditioner`, `car_engine`, `train`, `womb_sound`, `soft_breathing`, `flowing_water`, `wind`, `birds`, `gentle_piano`) display a golden **Lock + PRO** badge. Tapping a locked sound opens `PremiumScreen` **without interrupting active playback**.
+
+### 12.2 Google Play Billing Architecture
+Implemented using official **Google Play Billing Library (`com.android.billingclient:billing-ktx:7.1.1`)** in `com.luniva.monetization.billing.LunivaBillingManager`:
+- **Connection & Reconnection:** Connects on app startup (`LunivaApplication.onCreate`), refreshes on `MainActivity.onResume`, and uses bounded exponential backoff on `onBillingServiceDisconnected()`.
+- **Dynamic Product Retrieval:** Queries `BillingClient.ProductType.SUBS` (Monthly & Yearly) and `BillingClient.ProductType.INAPP` (Lifetime) via `queryProductDetails`. All prices and billing periods are rendered dynamically from Google Play `ProductDetails` — **never invented or hardcoded**.
+- **Purchase Flow:** Launches real Google Play Billing sheet via `billingClient.launchBillingFlow(activity, params)`. Never simulates purchases or unlocks Premium on button tap.
+- **Pending Purchases & Acknowledgement:** Configured with `PendingPurchasesParams.newBuilder().enableOneTimeProducts().enablePrepaidPlans()`. Unacknowledged `PURCHASED` transactions are acknowledged via `acknowledgePurchase`; `PENDING` purchases surface an honest pending banner and **never unlock Premium early**.
+- **Restore & Refresh:** Queries both `SUBS` and `INAPP` active purchases via `queryPurchasesAsync` and reconciles against `PremiumEntitlementManager`.
+
+### 12.3 Product ID Configuration (Play Console Setup Required)
+Configured in `com.luniva.monetization.config.MonetizationConfig` as documented placeholders that **must be created and activated** in Google Play Console under package `com.aistudio.luniva.kzmptr`:
+| Tier | Constant | Placeholder Product ID | Google Play Type |
+|---|---|---|---|
+| Monthly Subscription | `PRODUCT_ID_MONTHLY_SUB` | `luniva_premium_monthly` | Subscription (`SUBS`, base plan monthly auto-renewing) |
+| Yearly Subscription | `PRODUCT_ID_YEARLY_SUB` | `luniva_premium_yearly` | Subscription (`SUBS`, base plan yearly auto-renewing) |
+| Lifetime Premium | `PRODUCT_ID_LIFETIME` | `luniva_premium_lifetime` | One-time product (`INAPP`, non-consumable) |
+
+### 12.4 Premium Entitlement Logic & Verification Boundary
+Managed centrally by `PremiumEntitlementManager` + pure `EntitlementResolver`:
+- **Precedence:** `PREMIUM_LIFETIME` > `PREMIUM_YEARLY` > `PREMIUM_MONTHLY` > `FREE`.
+- **Expiration, Cancellation & Refunds:** Whenever live Google Play `queryPurchasesAsync` succeeds (`BillingResponseCode.OK`), the returned active purchase list is authoritative. If a subscription expires, cancels past period end, or is refunded, `applyLivePlayPurchases` immediately downgrades to `FREE` and clears the local cache.
+- **Bounded Offline Grace Cache:** Local DataStore (`luniva_entitlement_cache`) stores the last Google-Play-verified tier, SHA-256 purchase token hash, and verification timestamp so paying users retain access on offline restarts (subscriptions bounded to `OFFLINE_ENTITLEMENT_GRACE_MS = 72h`). Local cache is **never** trusted as standalone proof once online.
+- **Production Backend Verification Requirement:** Client-side `OnDevicePlayBillingVerifier` validates Play purchase state and product IDs while Luniva has no custom backend. For strong anti-tampering protection in production, implement a backend service behind `PurchaseVerificationBridge` that validates `purchaseToken` via the **Google Play Developer API** (`purchases.subscriptionsv2.get` / `purchases.products.get`) and subscribes to **Real-Time Developer Notifications (RTDN)**.
+
+### 12.5 AdMob Configuration & Strict Bedtime Safety Policy
+Implemented with **Google Mobile Ads SDK (`play-services-ads:23.6.0`)**:
+- **Development Test IDs (Active):**
+  - App ID (`app/build.gradle.kts` `manifestPlaceholders["ADMOB_APP_ID"]`): `ca-app-pub-3940256099942544~3347511713`
+  - Banner Ad Unit (`MonetizationConfig.TEST_BANNER_AD_UNIT_ID`): `ca-app-pub-3940256099942544/6300978111`
+  - Interstitial Ad Unit (`MonetizationConfig.TEST_INTERSTITIAL_AD_UNIT_ID`): `ca-app-pub-3940256099942544/1033173712`
+- **Production Configuration Locations:** Replace `manifestPlaceholders["ADMOB_APP_ID"]` in `app/build.gradle.kts` (release buildType) and `PROD_BANNER_AD_UNIT_ID` / `PROD_INTERSTITIAL_AD_UNIT_ID` in `MonetizationConfig.kt` before Play release.
+- **Enforced Restrictions (`AdPlacementPolicy`):**
+  - ZERO ads for Premium users (cached interstitials immediately cleared on upgrade).
+  - ZERO audio ads.
+  - ZERO ads during active audio playback (`isAudioPlaying == true`).
+  - ZERO ads while sleep timer countdown is running (`isTimerActive == true`).
+  - ZERO ads over Main Sound Player controls or inside the Bottom Mini-Player.
+  - Banner ads appear strictly at the bottom of non-player browsing screens (`SoundLibraryScreen`, `FavoritesScreen`, `SettingsScreen`) when free, silent, timer inactive, and consent obtained.
+  - Interstitial ads appear strictly at natural navigation returns while silent & timer inactive, capped at `>= 3 min` cooldown, `>= 4` navigations before first impression, and max `3` per session.
+  - Configured with `RequestConfiguration.MAX_AD_CONTENT_RATING_G` for family safety.
+
+### 12.6 Privacy & Consent Flow (Google UMP)
+Implemented in `LunivaConsentAndAdManager` using **Google User Messaging Platform (`user-messaging-platform:3.1.0`)**:
+- On launch (`MainActivity.onCreate`), requests `consentInfo.requestConsentInfoUpdate(...)` and shows the UMP consent form via `loadAndShowConsentFormIfRequired(activity)` where required (EEA/UK/regulated jurisdictions).
+- `MobileAds.initialize` is invoked **only after** `consentInfo.canRequestAds()` returns `true`; non-personalized ad preferences are automatically respected via UMP/TCF signals.
+- When `privacyOptionsRequirementStatus == REQUIRED`, `SettingsScreen` displays an **Ad Privacy Settings** row calling `UserMessagingPlatform.showPrivacyOptionsForm(activity)`.
+- **Collected Data & Third-Party SDKs Disclosure:** No account registration; no microphone permission; preferences stored locally via DataStore; Google Play Billing processes payments; Google Mobile Ads & UMP process ad delivery/consent strictly for Free users. Disclosed clearly in both English and Turkish Privacy Policy dialogs.
+
+### 12.7 Required Google Play Console & AdMob Setup
+1. Create app entry in Google Play Console matching `applicationId = "com.aistudio.luniva.kzmptr"` (or your final production applicationId).
+2. Upload a signed `.aab` to an **Internal Testing** track (required before Play Billing returns `ProductDetails`).
+3. In **Monetize → Products → Subscriptions**, create and activate:
+   - `luniva_premium_monthly` (monthly auto-renewing base plan)
+   - `luniva_premium_yearly` (yearly auto-renewing base plan)
+4. In **Monetize → Products → In-app products**, create and activate:
+   - `luniva_premium_lifetime` (one-time non-consumable product)
+5. Add Google accounts under **Setup → License testing** for sandbox billing tests.
+6. In Google AdMob Console, register the Android app, configure GDPR/UMP funding choices messages, create real Banner & Interstitial ad unit IDs, and populate them for release builds only.
+7. Complete Google Play **Data Safety** form disclosing Google Play Billing and Google Mobile Ads SDKs.
+
+### 12.8 Monetization Testing Instructions (Play Console Sandbox)
+1. Install the Internal Testing track build from Google Play on a physical Android device signed into a License Tester account.
+2. Open `PremiumScreen` and confirm live localized prices load from Google Play (Monthly, Yearly, Lifetime).
+3. Test **Monthly**, **Yearly**, and **Lifetime** purchases using Play's **"Test card, always approves"**, confirming acknowledgement, immediate unlocking of all 22 sounds, and removal of all ads.
+4. Test **"Slow test card, approves after a few minutes"** to verify Pending Purchase banner displays and Premium remains locked until approval completes.
+5. Test **"Test card, always declines"** and pressing Back in Play sheet to verify clean error/cancellation handling without unlocking Premium.
+6. Test **Restore Purchases** after reinstalling/clearing app data on the same tester account.
+7. Allow a test subscription to expire (5-minute sandbox period) and reopen app to verify `onResume` revokes entitlement back to Free and re-locks Premium sounds.
+8. Verify Free users see test Banner ads ONLY on non-player screens while silent and with no timer active, and verify ads disappear immediately when playback or timer starts.
+
+### 12.9 Production Release Checklist
+- [ ] All 3 Play Console product IDs created, priced, and activated (`luniva_premium_monthly`, `luniva_premium_yearly`, `luniva_premium_lifetime`).
+- [ ] Real AdMob App ID configured in release `manifestPlaceholders["ADMOB_APP_ID"]` and real Ad Unit IDs configured in `MonetizationConfig` (keeping test IDs for `BuildConfig.DEBUG`).
+- [ ] UMP GDPR/privacy consent message published in AdMob Console.
+- [ ] Privacy Policy & Terms of Service hosted at public URLs and linked in Play Console Store Listing + Data Safety form completed.
+- [ ] Backend verification endpoint + RTDN implemented behind `PurchaseVerificationBridge` (recommended before large-scale launch).
+- [ ] Release `.aab` signed with production upload key and verified end-to-end on Internal/Closed testing track.
 
 ---
 
@@ -208,18 +323,24 @@ Minimal, clear, bedtime-friendly settings screen:
 - **Packages:**
   - `com.luniva.core.theme` — Color palette, Fredoka/Nunito typography, Material 3 theme
   - `com.luniva.core.navigation` — `LunivaRoutes`, `LunivaApp`
-  - `com.luniva.data.models` — `SoundCategory`, `SoundItem`, `SoundIllustrationType`
-  - `com.luniva.data.repositories` — `SoundCatalogRepository` (AssetManager-verified catalog)
-  - `com.luniva.data.preferences` — `LunivaPreferences` (DataStore persistence)
+  - `com.luniva.core.utils` — `AppLanguage`, `LocaleHelper` (cold-start & Activity-safe live Compose localization)
+  - `com.luniva.data.models` — `SoundCategory`, `SoundItem` (with `isPremium`), `SoundIllustrationType`
+  - `com.luniva.data.repositories` — `SoundCatalogRepository` (AssetManager-verified catalog with Free/Premium access filtering)
+  - `com.luniva.data.preferences` — `LunivaPreferences` (DataStore persistence for favorites, recents, language, timer, fade-out, volume)
   - `com.luniva.audio.service` — `LunivaPlaybackService`, `LunivaPlaybackStateHolder`, `LunivaSessionCommands`
-  - `com.luniva.audio.player` — `LunivaAudioController` (`MediaController` bridge)
+  - `com.luniva.audio.player` — `LunivaAudioController` (`MediaController` bridge with localized metadata)
   - `com.luniva.audio.timer` — `SleepTimerController`
+  - `com.luniva.monetization.config` — `MonetizationConfig` (Play product ID placeholders, AdMob test IDs, guardrails)
+  - `com.luniva.monetization.entitlement` — `PremiumEntitlementModels`, `EntitlementResolver`, `PremiumEntitlementManager`
+  - `com.luniva.monetization.billing` — `PurchaseVerificationBridge`, `OnDevicePlayBillingVerifier`, `LunivaBillingManager`
+  - `com.luniva.monetization.ads` — `AdPlacementPolicy`, `LunivaConsentAndAdManager`, `LunivaAdBanner`
   - `com.luniva.features.illustrations` — `SoundArtworkCanvas` (original animated Compose vector art for all 22 sounds)
-  - `com.luniva.features.home` — `HomeScreen`
-  - `com.luniva.features.library` — `SoundLibraryScreen`
+  - `com.luniva.features.home` — `HomeScreen` (night sky, quick Play, Recently Played strip, 4 shortcuts, subtle PRO badge)
+  - `com.luniva.features.library` — `SoundLibraryScreen` (Free/Premium tiles + gated banner)
   - `com.luniva.features.player` — `SoundPlayerScreen`, `SleepTimerSheet`
-  - `com.luniva.features.favorites` — `FavoritesScreen`
-  - `com.luniva.features.settings` — `SettingsScreen`
+  - `com.luniva.features.favorites` — `FavoritesScreen` (illustrated grid + `EmptyFavoritesIllustration` + gated banner)
+  - `com.luniva.features.premium` — `PremiumScreen` (`PremiumHeroIllustration`, dynamic Play plans, disclosures, legal dialogs)
+  - `com.luniva.features.settings` — `SettingsScreen` (live entitlement status, real Restore Purchases, Ad Privacy options, gated banner)
   - `com.luniva.features.common` — `LunivaViewModel`, `LunivaMiniPlayer`, `SoundGridTile`
 
 ---
@@ -227,7 +348,7 @@ Minimal, clear, bedtime-friendly settings screen:
 ## 14. Asset Requirements
 
 - **Home Sky Illustration:** `res/drawable/img_illustrated_home_sky_*.jpg` (original storybook moon, stars, clouds, hills).
-- **Sound Illustrations:** 22 original, resolution-independent Compose `Canvas` illustrations (`SoundArtworkCanvas.kt`) with gentle animations during playback.
+- **Sound Illustrations:** 22 original, resolution-independent Compose `Canvas` illustrations (`SoundArtworkCanvas.kt`) with gentle animations during playback, plus custom `EmptyFavoritesIllustration` and `PremiumHeroIllustration`.
 - **Local Audio Assets:** 22 original, royalty-free, seamlessly crossfaded `.wav` files bundled in `app/src/main/assets/sounds/` (16 kHz mono 16-bit PCM, verified at runtime via `AssetManager`).
 - **Fonts:** Bundled `res/font/fredoka.ttf` and `res/font/nunito.ttf`.
 
@@ -235,7 +356,7 @@ Minimal, clear, bedtime-friendly settings screen:
 
 ## 15. Implementation Phases
 
-- **Phase 1 — Core Experience (Current):**
+- **Phase 1 — Core Experience (Completed):**
   - `LUNIVA_DESIGN_SPEC.md` in project root
   - Colorful illustrated theme, typography, and 22 original sound illustrations + 22 local looping audio assets
   - Illustrated Home screen with large Play button & 4 shortcuts
@@ -243,8 +364,15 @@ Minimal, clear, bedtime-friendly settings screen:
   - Per-sound colorful Main Sound Player with Previous/Next, Play/Pause, Volume, Category shortcuts, and Timer
   - Compact Bottom Mini-Player strictly without any progress bar / seek bar / timeline
   - Media3 `ExoPlayer` + `MediaSessionService` background playback & background sleep timer
-  - Automated JVM / Robolectric verification tests
-- **Phase 2 — Persistence & Polish:**
-  - Extended Room database (if needed for multi-track presets), in-app language picker (`AppCompatDelegate.setApplicationLocales`), full legal & support pages
-- **Phase 3 — Monetization & Release:**
-  - Real Google Play Billing integration (`BillingClient`), real entitlement verification & Restore Purchases, Google Mobile Ads SDK integration (strictly outside active playback), Play Console release prep
+- **Phase 2 — Favorites, Recently Played, Localization & Settings (Completed):**
+  - Complete Favorites system with immediate star toggle, dedicated illustrated `FavoritesScreen`, friendly illustrated empty state, and DataStore persistence
+  - Recently Played sounds section on `HomeScreen` (deduplicated MRU, max 10 items, persisted locally, one-tap playback)
+  - Full Turkish (`values-tr`) & English (`values`) localization with live in-app switching (`LocaleHelper`), device-language default fallback, localized Media3 metadata, and zero hardcoded UI text
+  - Complete Settings screen and offline DataStore persistence
+- **Phase 3 — Monetization, Consent & Entitlements (Completed in Code — Play Console / AdMob Live Setup Required):**
+  - Official Google Play Billing Library (`7.1.1`) integration for Monthly Sub, Yearly Sub, and Lifetime One-Time Purchase with dynamic pricing, acknowledgement, pending handling, and Restore Purchases
+  - Centralized `PremiumEntitlementManager` & `EntitlementResolver` (live Play reconciliation, revocation on expiry/refund, bounded offline grace cache, backend verification bridge)
+  - Colorful illustrated `PremiumScreen` with recurring vs one-time disclosures and legal dialogs
+  - Free (12 sounds) vs Premium (10 sounds) catalog access control with non-interrupting lock flow
+  - Google Mobile Ads SDK (`23.6.0`) + Google UMP (`3.1.0`) consent flow + `AdPlacementPolicy` strictly blocking ads for Premium users, during playback, during timer countdown, on player controls, and inside mini-player
+  - Comprehensive offline JVM unit verification tests and production release checklist

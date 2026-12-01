@@ -13,6 +13,7 @@
     <!-- Home -->
     <string name="home_tap_to_play">Çalmak için dokun</string>
     <string name="home_now_playing">Şimdi çalıyor</string>
+    <string name="home_recently_played">Son Çalınanlar</string>
 
     <!-- 4 Categories -->
     <string name="cat_all">Tümü</string>
@@ -59,8 +60,10 @@
     <string name="player_paused">Duraklatıldı</string>
     <string name="player_ready">Hazır</string>
     <string name="player_timer">Zamanlayıcı</string>
+    <string name="player_timer_off">Kapalı</string>
     <string name="player_timer_title">Uyku Zamanlayıcısı</string>
     <string name="player_timer_remaining">%1$s kaldı</string>
+    <string name="player_timer_default_badge">Varsayılan</string>
     <string name="player_timer_fade_out">Kademeli kısma (son 30 sn)</string>
     <string name="player_timer_cancel">Zamanlayıcıyı İptal Et</string>
     <string name="player_timer_custom">Özel (dk)</string>
@@ -71,26 +74,97 @@
     <!-- Favorites -->
     <string name="favorites_title">Favoriler</string>
     <string name="favorites_empty_title">Henüz favori ses yok</string>
-    <string name="favorites_empty_desc">Bebeğinizin sevdiği sesleri buraya eklemek için yıldız simgesine dokunun.</string>
+    <string name="favorites_empty_desc">Huzurlu uyku rutinleri için beğendiğiniz seslerdeki yıldız simgesine dokunarak buraya ekleyin.</string>
     <string name="favorites_explore_cta">Seslere Göz At</string>
 
     <!-- Settings -->
     <string name="settings_title">Ayarlar</string>
     <string name="settings_language_label">Dil</string>
-    <string name="settings_language_value">Cihaz dili (Türkçe / English)</string>
+    <string name="settings_language_system">Cihaz Dili</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_turkish">Türkçe</string>
     <string name="settings_timer_section">Zamanlayıcı ve Ses</string>
+    <string name="settings_default_timer_label">Varsayılan Zamanlayıcı Süresi</string>
     <string name="settings_fade_out_title">Kademeli Ses Kısma</string>
     <string name="settings_fade_out_desc">Son 30 saniyede sesi yumuşakça azaltır</string>
-    <string name="settings_default_volume">Varsayılan Ses</string>
+    <string name="settings_default_volume">Varsayılan Ses Seviyesi</string>
     <string name="settings_premium_section">Premium ve Satın Alımlar</string>
-    <string name="settings_premium_status_label">Durum</string>
-    <string name="settings_premium_status_value">Ücretsiz (Google Play Billing Aşama 3\'te eklenecek)</string>
-    <string name="settings_legal_section">Güvenlik ve Bilgi</string>
-    <string name="settings_safety_body">Sesi düşük tutun ve telefonu beşikten uzakta konumlandırın. Luniva tıbbi bir cihaz değildir, sakinleştirici uyku rutinidir.</string>
-    <string name="settings_version_label">Sürüm</string>
+    <string name="settings_premium_status_label">Erişim Planı</string>
+    <string name="settings_premium_status_free">Ücretsiz</string>
+    <string name="settings_premium_status_monthly">Aylık Premium</string>
+    <string name="settings_premium_status_yearly">Yıllık Premium</string>
+    <string name="settings_premium_status_lifetime">Ömür Boyu Premium</string>
+    <string name="settings_premium_status_pending">Ödeme Bekliyor</string>
+    <string name="settings_premium_explore">Luniva Premium\'u Keşfet</string>
+    <string name="settings_premium_manage">Google Play\'de Aboneliği Yönet</string>
+    <string name="settings_restore_purchases">Satın Alımları Geri Yükle</string>
+    <string name="settings_ad_privacy_options">Reklam Gizliliği Ayarları</string>
+    <string name="settings_legal_section">Yasal ve Destek</string>
+    <string name="settings_privacy_policy">Gizlilik Politikası</string>
+    <string name="settings_privacy_body">Luniva, aile gizliliğini ön planda tutacak şekilde tasarlanmıştır.\n\n• Favorileriniz, son çalınan sesler, dil ve zamanlayıcı ayarlarınız Android DataStore ile yalnızca cihazınızda saklanır.\n• Hesap oluşturma gerekmez.\n• Luniva ses kaydı yapmaz ve mikrofon izni istemez.\n• Abonelikler ve tek seferlik satın alımlar Google Play Faturalandırma üzerinden güvenle işlenir.\n• Ücretsiz kullanıcılar, Google Mobile Ads (AdMob) destekli rahatsız etmeyen reklamlar görebilir. Yasal gereklilik olan bölgelerde Google User Messaging Platform (UMP) onayınızı ister ve kişiselleştirilmemiş reklam tercihlerinize saygı duyar.\n• Premium kullanıcılar hiç reklam görmez.</string>
+    <string name="settings_terms_of_service">Kullanım Koşulları</string>
+    <string name="settings_terms_body">Luniva, huzurlu uyku rutinlerini desteklemek için sakinleştirici ortam sesleri sunar.\n\n• Luniva tıbbi bir cihaz değildir; uykusuzluk, kolik veya uyku bozukluklarını teşhis veya tedavi etmez.\n• Ses seviyesini daima düşük tutun ve telefonu bebeğinizin başından uzakta konumlandırın.\n• Telefonu veya hoparlörü kesinlikle beşiğin içine koymayın.\n• Abonelikler, Google Play Store ayarlarından yenileme tarihinden önce iptal edilmediği sürece Google Play üzerinden otomatik olarak yenilenir. Ömür Boyu Premium tek seferlik bir satın alımdır.</string>
+    <string name="settings_contact_support">İletişim ve Destek</string>
+    <string name="settings_support_email">support@luniva.app</string>
+    <string name="settings_support_subject">Luniva Destek</string>
+    <string name="settings_support_body">Luniva hakkında desteğe veya geri bildirime mi ihtiyacınız var? Bize dilediğiniz zaman support@luniva.app adresinden ulaşabilirsiniz.</string>
+    <string name="settings_support_email_cta">E-posta Gönder</string>
+    <string name="settings_support_no_email_app">Bu cihazda e-posta uygulaması bulunamadı. Doğrudan support@luniva.app adresine yazabilirsiniz.</string>
+    <string name="settings_version_label">Uygulama Sürümü</string>
+    <string name="common_close">Kapat</string>
+
+    <!-- Faz 3: Premium Ekranı, Ses Kilidi ve Faturalandırma -->
+    <string name="premium_badge_short">PRO</string>
+    <string name="premium_nav_label">Premium</string>
+    <string name="premium_title">Luniva Premium</string>
+    <string name="premium_subtitle">Tüm rahatlatıcı seslerin kilidini açın ve tamamen reklamsız uyku rutinlerinin tadını çıkarın.</string>
+    <string name="premium_active_banner_title">Luniva Premium Aktif</string>
+    <string name="premium_active_banner_desc">Luniva\'yı desteklediğiniz için teşekkürler. Tüm sesler açık ve reklamlar kapalı.</string>
+    <string name="premium_offline_cache_note">Son Google Play doğrulamasından çevrimdışı olarak korunuyor. Çevrimiçi olduğunuzda otomatik güncellenir.</string>
+    <string name="premium_pending_banner_title">Ödeme Bekliyor</string>
+    <string name="premium_pending_banner_desc">Ödemeniz Google Play tarafından işleniyor. Ödeme tamamlandığında Premium erişiminiz otomatik olarak açılacaktır.</string>
+
+    <string name="premium_benefits_title">Neler Dahil?</string>
+    <string name="premium_benefit_sounds">4 koleksiyondaki 22 sakinleştirici uyku sesinin tamamı</string>
+    <string name="premium_benefit_no_ads">Huzurlu uyku rutinleri için sıfır reklam</string>
+    <string name="premium_benefit_offline">Arka plan uyku zamanlayıcısıyla tam çevrimdışı oynatma</string>
+    <string name="premium_benefit_support">Yeni uyku seslerini ve sürekli geliştirmeyi destekler</string>
+
+    <string name="premium_plans_title">Planınızı Seçin</string>
+    <string name="premium_plan_monthly_title">Aylık Abonelik</string>
+    <string name="premium_plan_monthly_desc">Otomatik yenilenen aylık abonelik. Google Play\'den dilediğiniz zaman iptal edebilirsiniz.</string>
+    <string name="premium_plan_yearly_title">Yıllık Abonelik</string>
+    <string name="premium_plan_yearly_desc">Otomatik yenilenen yıllık abonelik. Google Play\'den dilediğiniz zaman iptal edebilirsiniz.</string>
+    <string name="premium_plan_lifetime_title">Ömür Boyu Premium</string>
+    <string name="premium_plan_lifetime_badge">Tek Seferlik · Kalıcı Erişim</string>
+    <string name="premium_plan_lifetime_desc">Kalıcı Premium erişim için bir kez ödeyin. Yenilenen abonelik değildir.</string>
+
+    <string name="premium_period_monthly">Aylık faturalandırılır</string>
+    <string name="premium_period_yearly">Yıllık faturalandırılır</string>
+    <string name="premium_period_one_time">Tek seferlik ödeme</string>
+    <string name="premium_cta_subscribe">Abone Ol</string>
+    <string name="premium_cta_buy_lifetime">Ömür Boyu Al</string>
+    <string name="premium_cta_current_plan">Mevcut Plan</string>
+    <string name="premium_loading_products">Google Play\'den güncel fiyatlar yükleniyor…</string>
+    <string name="premium_products_unavailable_title">Mağaza ürünleri şu anda kullanılamıyor</string>
+    <string name="premium_products_unavailable_desc">Google Play bu derleme için canlı fiyat döndürmedi. Google Play Store oturumunun açık olduğundan ve ürün kimliklerinin Google Play Console\'da etkinleştirildiğinden emin olun.</string>
+    <string name="premium_retry_products">Fiyatları Yeniden Yükle</string>
+    <string name="premium_cancellation_info">Aylık ve Yıllık planlar Google Play hesabınız üzerinden faturalandırılan yinelenen aboneliklerdir ve mevcut dönem bitiminden en az 24 saat önce Google Play Store → Ödemeler ve abonelikler bölümünden iptal edilmediği sürece otomatik yenilenir. Ömür Boyu Premium tek seferlik kalıcı bir satın alımdır.</string>
+
+    <!-- Faturalandırma Durum Mesajları -->
+    <string name="billing_msg_purchase_success">Satın alma doğrulandı! Luniva Premium artık aktif.</string>
+    <string name="billing_msg_purchase_pending">Satın alma işlemi Google Play onayı bekliyor.</string>
+    <string name="billing_msg_purchase_cancelled">Satın alma işlemi iptal edildi.</string>
+    <string name="billing_msg_already_owned">Bu plana zaten sahipsiniz. Premium durumunuz yenileniyor…</string>
+    <string name="billing_msg_restore_success">Satın alımlar geri yüklendi! Luniva Premium erişiminiz aktif.</string>
+    <string name="billing_msg_restore_none">Bu hesap için aktif Google Play satın alımı bulunamadı.</string>
+    <string name="billing_msg_unavailable">Google Play Faturalandırma şu anda kullanılamıyor. Lütfen bağlantınızı ve Play Store oturumunuzu kontrol edin.</string>
+    <string name="billing_msg_products_unavailable">Seçilen ürün şu anda Google Play\'de kullanılamıyor.</string>
+    <string name="billing_msg_generic_error">Google Play Faturalandırma sırasında bir sorun oluştu. Lütfen daha sonra tekrar deneyin.</string>
 
     <!-- Content Descriptions -->
     <string name="cd_back">Geri dön</string>
+    <string name="cd_close">Kapat</string>
     <string name="cd_play">Oynat</string>
     <string name="cd_pause">Duraklat</string>
     <string name="cd_stop">Durdur</string>
@@ -102,4 +176,6 @@
     <string name="cd_home_sky">Gülümseyen ay, yıldızlar ve bulutlarla gece gökyüzü illüstrasyonu</string>
     <string name="cd_volume_low">Sesi azalt</string>
     <string name="cd_volume_high">Sesi artır</string>
+    <string name="cd_open_item">Detayları aç</string>
+    <string name="cd_premium_locked">Premium ses, kilidi açmak için dokun</string>
 </resources>

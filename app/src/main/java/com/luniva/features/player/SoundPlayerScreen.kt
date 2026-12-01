@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,8 +34,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
@@ -77,9 +81,9 @@ import com.luniva.features.illustrations.SoundArtworkCanvas
 
 /**
  * Main Sound Player — The centerpiece of Luniva.
- * Features per-sound vibrant animated background colors, large central custom vector illustration,
- * top Timer shortcut, category shortcuts, Previous / Play-Pause / Next controls, and Volume slider.
- * Intentionally omits any playback progress bar since sleep sounds loop continuously.
+ * Supports device rotation gracefully while preserving per-sound animated vibrant colors,
+ * large central illustration, top Timer control, category shortcuts, Previous/Play-Pause/Next,
+ * and live Volume control (no progress bar for continuously looping sounds).
  */
 @Composable
 fun SoundPlayerScreen(
@@ -122,7 +126,7 @@ fun SoundPlayerScreen(
         label = "orb_scale"
     )
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(
@@ -133,7 +137,9 @@ fun SoundPlayerScreen(
             .testTag("sound_player_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
-        // Soft decorative storybook circles & stars behind player
+        val viewportHeight = maxHeight
+
+        // Soft decorative storybook circles behind player
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 color = Color.White.copy(alpha = 0.08f),
@@ -150,6 +156,8 @@ fun SoundPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = viewportHeight)
                 .widthIn(max = 580.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -237,9 +245,11 @@ fun SoundPlayerScreen(
 
             // 2. SOUND CATEGORY SHORTCUTS
             LazyRow(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                contentPadding = PaddingValues(vertical = 4.dp)
+                contentPadding = PaddingValues(vertical = 2.dp)
             ) {
                 items(SoundCategory.entries, key = { it.id }) { category ->
                     val selected = sound.category == category
@@ -272,23 +282,24 @@ fun SoundPlayerScreen(
 
             // 3. LARGE CENTRAL SOUND ILLUSTRATION + SOUND NAME
             Column(
+                modifier = Modifier.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(246.dp)
+                    modifier = Modifier.size(240.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(236.dp)
+                            .size(230.dp)
                             .scale(haloScale)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.16f))
                     )
                     Box(
                         modifier = Modifier
-                            .size(204.dp)
+                            .size(198.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.22f)),
                         contentAlignment = Alignment.Center
@@ -305,7 +316,7 @@ fun SoundPlayerScreen(
                                 type = artType,
                                 animate = isThisSoundPlaying,
                                 modifier = Modifier
-                                    .size(176.dp)
+                                    .size(172.dp)
                                     .testTag("player_illustration_${sound.id}")
                             )
                         }
@@ -335,7 +346,9 @@ fun SoundPlayerScreen(
 
             // 4. PREVIOUS — LARGE PLAY / PAUSE — NEXT CONTROLS
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -410,7 +423,7 @@ fun SoundPlayerScreen(
                 border = BorderStroke(1.dp, LunivaCreamWhite.copy(alpha = 0.3f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp)
+                    .padding(top = 6.dp, bottom = 8.dp)
             ) {
                 Row(
                     modifier = Modifier

@@ -20,6 +20,10 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Official Google AdMob TEST App ID for development.
+    // Replace with your real AdMob Application ID in release builds before publishing.
+    manifestPlaceholders["ADMOB_APP_ID"] = "ca-app-pub-3940256099942544~3347511713"
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -106,6 +110,9 @@ dependencies {
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.session)
   implementation(libs.androidx.navigation.compose)
+  implementation(libs.play.billing.ktx)
+  implementation(libs.play.services.ads)
+  implementation(libs.user.messaging.platform)
   // Room dependencies reserved for Milestone 2 (presets & extended persistence):
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)

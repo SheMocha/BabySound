@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
@@ -61,7 +62,8 @@ fun SoundGridTile(
     isFavorite: Boolean,
     onTileClick: () -> Unit,
     onFavoriteClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLocked: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -90,8 +92,36 @@ fun SoundGridTile(
                     )
                 )
         ) {
-            // Subtle playing badge top-left
-            if (isCurrentSound && isPlaying) {
+            // Playing badge OR Premium lock indicator top-left
+            if (isLocked) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = LunivaNightBlueDeep.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, LunivaWarmYellow.copy(alpha = 0.85f)),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .testTag("premium_lock_${sound.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = stringResource(id = R.string.cd_premium_locked),
+                            tint = LunivaWarmYellow,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = stringResource(id = R.string.premium_badge_short),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LunivaWarmYellow
+                        )
+                    }
+                }
+            } else if (isCurrentSound && isPlaying) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)

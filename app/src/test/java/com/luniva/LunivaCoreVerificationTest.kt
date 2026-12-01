@@ -123,6 +123,7 @@ class LunivaCoreVerificationTest {
                     ),
                     hasMiniPlayer = false,
                     onBigPlayClick = {},
+                    onRecentSoundSelected = {},
                     onOpenSounds = { openedSounds = true },
                     onOpenFavorites = {},
                     onOpenTimer = {},

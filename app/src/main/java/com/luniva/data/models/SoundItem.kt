@@ -83,10 +83,13 @@ data class SoundItem(
     val backgroundColor: Color,
     val secondaryColor: Color,
     val assetFileName: String,
-    val isAssetAvailable: Boolean = false
+    val isAssetAvailable: Boolean = false,
+    val isPremium: Boolean = false
 ) {
     val isPlayableNow: Boolean
         get() = assetFileName.isNotBlank() && isAssetAvailable
+
+    fun isLockedFor(hasPremium: Boolean): Boolean = isPremium && !hasPremium
 
     val assetUriString: String
         get() = "asset:///sounds/$assetFileName"

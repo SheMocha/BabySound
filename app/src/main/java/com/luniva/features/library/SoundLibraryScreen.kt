@@ -52,6 +52,7 @@ import com.luniva.data.models.SoundCategory
 import com.luniva.data.models.SoundItem
 import com.luniva.features.common.LunivaUiState
 import com.luniva.features.common.SoundGridTile
+import com.luniva.monetization.ads.LunivaAdBanner
 
 @Composable
 fun SoundLibraryScreen(
@@ -157,13 +158,14 @@ fun SoundLibraryScreen(
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 152.dp),
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .testTag("sound_library_grid"),
                 contentPadding = PaddingValues(
                     start = 20.dp,
                     end = 20.dp,
                     top = 14.dp,
-                    bottom = if (hasMiniPlayer) 104.dp else 24.dp
+                    bottom = if (hasMiniPlayer) 104.dp else 16.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -174,10 +176,21 @@ fun SoundLibraryScreen(
                         isCurrentSound = uiState.playback.currentSoundId == sound.id && uiState.playback.hasActiveSession,
                         isPlaying = uiState.playback.isPlaying,
                         isFavorite = uiState.favoriteIds.contains(sound.id),
+                        isLocked = sound.isLockedFor(uiState.isPremium),
                         onTileClick = { onSoundSelected(sound) },
                         onFavoriteClick = { onFavoriteToggle(sound.id) }
                     )
                 }
+            }
+
+            if (!hasMiniPlayer) {
+                LunivaAdBanner(
+                    isPremium = uiState.isPremium,
+                    isAudioPlaying = uiState.playback.isPlaying,
+                    isTimerActive = uiState.playback.timerState.isActive,
+                    canRequestAds = uiState.ads.canRequestAds,
+                    isMobileAdsInitialized = uiState.ads.isMobileAdsInitialized
+                )
             }
         }
     }

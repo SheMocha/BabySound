@@ -73,15 +73,19 @@ class LunivaAudioController(
     }
 
     private fun buildMediaItems(sounds: List<SoundItem>): List<MediaItem> {
+        val localizedContext = com.luniva.core.utils.LocaleHelper.createLocalizedContext(
+            appContext,
+            com.luniva.core.utils.LocaleHelper.getSavedLanguageSync(appContext)
+        )
         return sounds.map { item ->
             MediaItem.Builder()
                 .setMediaId(item.id)
                 .setUri(Uri.parse(item.assetUriString))
                 .setMediaMetadata(
                     MediaMetadata.Builder()
-                        .setTitle(appContext.getString(item.titleRes))
-                        .setArtist("Luniva")
-                        .setSubtitle(appContext.getString(item.category.labelRes))
+                        .setTitle(localizedContext.getString(item.titleRes))
+                        .setArtist(localizedContext.getString(com.example.R.string.app_name))
+                        .setSubtitle(localizedContext.getString(item.category.labelRes))
                         .build()
                 )
                 .build()

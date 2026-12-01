@@ -50,24 +50,27 @@ class SoundCatalogRepository(context: Context) {
     }
 
     fun getDefaultSound(): SoundItem =
-        allSounds.firstOrNull { it.id == "rain" && it.isPlayableNow }
-            ?: allSounds.firstOrNull { it.isPlayableNow }
+        allSounds.firstOrNull { it.id == "rain" && it.isPlayableNow && !it.isPremium }
+            ?: allSounds.firstOrNull { it.isPlayableNow && !it.isPremium }
             ?: allSounds.first()
 
-    fun getNextSound(currentId: String?): SoundItem {
-        val playable = allSounds.filter { it.isPlayableNow }.ifEmpty { allSounds }
-        val index = playable.indexOfFirst { it.id == currentId }
-        return if (index == -1) playable.first() else playable[(index + 1) % playable.size]
+    fun getNextSound(currentId: String?, hasPremium: Boolean = true): SoundItem {
+        val accessible = allSounds.filter { it.isPlayableNow && !it.isLockedFor(hasPremium) }
+            .ifEmpty { allSounds }
+        val index = accessible.indexOfFirst { it.id == currentId }
+        return if (index == -1) accessible.first() else accessible[(index + 1) % accessible.size]
     }
 
-    fun getPreviousSound(currentId: String?): SoundItem {
-        val playable = allSounds.filter { it.isPlayableNow }.ifEmpty { allSounds }
-        val index = playable.indexOfFirst { it.id == currentId }
-        return if (index == -1) playable.last() else playable[(index - 1 + playable.size) % playable.size]
+    fun getPreviousSound(currentId: String?, hasPremium: Boolean = true): SoundItem {
+        val accessible = allSounds.filter { it.isPlayableNow && !it.isLockedFor(hasPremium) }
+            .ifEmpty { allSounds }
+        val index = accessible.indexOfFirst { it.id == currentId }
+        return if (index == -1) accessible.last() else accessible[(index - 1 + accessible.size) % accessible.size]
     }
 
-    fun getFirstInCategory(category: SoundCategory): SoundItem? =
-        allSounds.firstOrNull { it.category == category && it.isPlayableNow }
+    fun getFirstInCategory(category: SoundCategory, hasPremium: Boolean = true): SoundItem? =
+        allSounds.firstOrNull { it.category == category && it.isPlayableNow && !it.isLockedFor(hasPremium) }
+            ?: allSounds.firstOrNull { it.category == category && it.isPlayableNow }
             ?: allSounds.firstOrNull { it.category == category }
 
     private fun rawCatalog(): List<SoundItem> = listOf(
@@ -97,7 +100,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.VACUUM_CLEANER,
             backgroundColor = SoundBgPurple,
             secondaryColor = Color(0xFF6B3EC4),
-            assetFileName = "vacuum_cleaner.wav"
+            assetFileName = "vacuum_cleaner.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "electric_fan",
@@ -124,7 +128,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.AIR_CONDITIONER,
             backgroundColor = SoundBgPeriwinkle,
             secondaryColor = Color(0xFF3E5DC2),
-            assetFileName = "air_conditioner.wav"
+            assetFileName = "air_conditioner.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "car_engine",
@@ -133,7 +138,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.CAR_ENGINE,
             backgroundColor = SoundBgAmber,
             secondaryColor = Color(0xFFC2791D),
-            assetFileName = "car_engine.wav"
+            assetFileName = "car_engine.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "train",
@@ -142,7 +148,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.TRAIN,
             backgroundColor = SoundBgMagenta,
             secondaryColor = Color(0xFF9F336B),
-            assetFileName = "train.wav"
+            assetFileName = "train.wav",
+            isPremium = true
         ),
 
         // ==================== BABY SOUNDS (5) ====================
@@ -162,7 +169,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.WOMB_SOUND,
             backgroundColor = SoundBgCoralRose,
             secondaryColor = Color(0xFFB33E57),
-            assetFileName = "womb_sound.wav"
+            assetFileName = "womb_sound.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "gentle_shushing",
@@ -180,7 +188,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.SOFT_BREATHING,
             backgroundColor = SoundBgIndigo,
             secondaryColor = Color(0xFF3F4DB0),
-            assetFileName = "soft_breathing.wav"
+            assetFileName = "soft_breathing.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "white_noise",
@@ -218,7 +227,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.FLOWING_WATER,
             backgroundColor = SoundBgAquaGreen,
             secondaryColor = Color(0xFF1E947A),
-            assetFileName = "flowing_water.wav"
+            assetFileName = "flowing_water.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "forest",
@@ -236,7 +246,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.WIND,
             backgroundColor = SoundBgMintTeal,
             secondaryColor = Color(0xFF357C78),
-            assetFileName = "wind.wav"
+            assetFileName = "wind.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "birds",
@@ -245,7 +256,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.BIRDS,
             backgroundColor = SoundBgMeadowGreen,
             secondaryColor = Color(0xFF3E8E4C),
-            assetFileName = "birds.wav"
+            assetFileName = "birds.wav",
+            isPremium = true
         ),
 
         // ==================== SLEEP MUSIC (3) ====================
@@ -265,7 +277,8 @@ class SoundCatalogRepository(context: Context) {
             illustrationType = SoundIllustrationType.GENTLE_PIANO,
             backgroundColor = SoundBgPianoBlue,
             secondaryColor = Color(0xFF233B94),
-            assetFileName = "gentle_piano.wav"
+            assetFileName = "gentle_piano.wav",
+            isPremium = true
         ),
         SoundItem(
             id = "lullaby",

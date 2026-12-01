@@ -1,6 +1,7 @@
 package com.luniva.features.favorites
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -34,9 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +55,7 @@ import com.luniva.core.theme.LunivaWarmYellow
 import com.luniva.data.models.SoundItem
 import com.luniva.features.common.LunivaUiState
 import com.luniva.features.common.SoundGridTile
+import com.luniva.monetization.ads.LunivaAdBanner
 
 @Composable
 fun FavoritesScreen(
@@ -113,35 +117,29 @@ fun FavoritesScreen(
             if (uiState.favoriteSounds.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp),
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = if (hasMiniPlayer) 96.dp else 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(30.dp),
                         color = LunivaSurfaceCard,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-                        modifier = Modifier.fillMaxWidth()
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("favorites_empty_state")
                     ) {
                         Column(
                             modifier = Modifier.padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(LunivaSurfaceSoft),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    tint = LunivaWarmYellow,
-                                    modifier = Modifier.size(38.dp)
-                                )
-                            }
+                            EmptyFavoritesIllustration(
+                                modifier = Modifier.size(124.dp)
+                            )
+
                             Text(
                                 text = stringResource(id = R.string.favorites_empty_title),
                                 style = MaterialTheme.typography.headlineSmall,
@@ -178,13 +176,14 @@ fun FavoritesScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 152.dp),
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .testTag("favorites_grid"),
                     contentPadding = PaddingValues(
                         start = 20.dp,
                         end = 20.dp,
                         top = 8.dp,
-                        bottom = if (hasMiniPlayer) 104.dp else 24.dp
+                        bottom = if (hasMiniPlayer) 104.dp else 16.dp
                     ),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -195,12 +194,80 @@ fun FavoritesScreen(
                             isCurrentSound = uiState.playback.currentSoundId == sound.id && uiState.playback.hasActiveSession,
                             isPlaying = uiState.playback.isPlaying,
                             isFavorite = true,
+                            isLocked = sound.isLockedFor(uiState.isPremium),
                             onTileClick = { onSoundSelected(sound) },
                             onFavoriteClick = { onFavoriteToggle(sound.id) }
                         )
                     }
                 }
             }
+
+            if (!hasMiniPlayer) {
+                LunivaAdBanner(
+                    isPremium = uiState.isPremium,
+                    isAudioPlaying = uiState.playback.isPlaying,
+                    isTimerActive = uiState.playback.timerState.isActive,
+                    canRequestAds = uiState.ads.canRequestAds,
+                    isMobileAdsInitialized = uiState.ads.isMobileAdsInitialized
+                )
+            }
         }
+    }
+}
+
+/**
+ * Friendly illustrated moon resting on a fluffy cloud surrounded by glowing favorite stars.
+ */
+@Composable
+private fun EmptyFavoritesIllustration(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        // Soft glowing backdrop circle
+        drawCircle(
+            color = LunivaSurfaceSoft,
+            radius = w * 0.48f,
+            center = Offset(w * 0.5f, h * 0.5f)
+        )
+
+        // Crescent moon
+        val moonCenter = Offset(w * 0.46f, h * 0.44f)
+        val moonR = w * 0.24f
+        drawCircle(color = LunivaWarmYellow, radius = moonR, center = moonCenter)
+        drawCircle(
+            color = LunivaSurfaceSoft,
+            radius = moonR * 0.80f,
+            center = Offset(moonCenter.x + moonR * 0.42f, moonCenter.y - moonR * 0.16f)
+        )
+
+        // Fluffy cloud below moon
+        val cloudY = h * 0.66f
+        drawCircle(color = LunivaCreamWhite, radius = w * 0.14f, center = Offset(w * 0.50f, cloudY - w * 0.05f))
+        drawCircle(color = LunivaCreamWhite, radius = w * 0.11f, center = Offset(w * 0.34f, cloudY))
+        drawCircle(color = LunivaCreamWhite, radius = w * 0.11f, center = Offset(w * 0.66f, cloudY))
+        drawRoundRect(
+            color = LunivaCreamWhite,
+            topLeft = Offset(w * 0.26f, cloudY - w * 0.04f),
+            size = Size(w * 0.48f, w * 0.15f),
+            cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
+        )
+
+        // Twinkling 4-point favorite stars
+        fun drawStar(c: Offset, r: Float, color: Color) {
+            val path = Path().apply {
+                moveTo(c.x, c.y - r)
+                quadraticTo(c.x, c.y, c.x + r, c.y)
+                quadraticTo(c.x, c.y, c.x, c.y + r)
+                quadraticTo(c.x, c.y, c.x - r, c.y)
+                quadraticTo(c.x, c.y, c.x, c.y - r)
+                close()
+            }
+            drawPath(path, color)
+        }
+
+        drawStar(Offset(w * 0.72f, h * 0.30f), w * 0.09f, LunivaWarmYellow)
+        drawStar(Offset(w * 0.24f, h * 0.32f), w * 0.06f, LunivaCreamWhite)
+        drawStar(Offset(w * 0.76f, h * 0.52f), w * 0.05f, LunivaCreamWhite.copy(alpha = 0.85f))
     }
 }
